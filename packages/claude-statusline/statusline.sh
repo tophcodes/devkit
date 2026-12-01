@@ -2,7 +2,7 @@
 # Claude Code statusline, three lines with a left and a right side each:
 #
 #   <session title>                                      <model> │ ctx <n>%
-#   <cwd> (<change>/<commit>, <bookmark>)                     <peer name>
+#   <where the work stands>                                   <peer name>
 #   For <refs> │ Result <refs>                                     <mode>
 #
 # "For" and "Result" are the references the agent filed on its erker session
@@ -72,24 +72,38 @@ BGREEN='\033[1;32m'
 BYELLOW='\033[1;33m'
 BRED='\033[1;31m'
 BCYAN='\033[1;36m'
-GRAY='\033[90m'
 
-# Where the work stands: jj's change and commit of @ with the nearest bookmark,
-# or git's branch and commit. Colours follow `jj log`: the shortest unique
-# prefix bold, the rest grey.
-vcs=""
-if [ -n "$cwd" ] && command -v jj >/dev/null 2>&1 \
-    && ids=$(jj -R "$cwd" log --ignore-working-copy --no-graph --color=never -r @ \
-        -T 'change_id.shortest().prefix() ++ " " ++ change_id.shortest(8).rest() ++ " " ++ commit_id.shortest().prefix() ++ " " ++ commit_id.shortest(8).rest()' 2>/dev/null); then
-    read -r cp cr hp hr <<<"$ids"
-    bookmark=$(jj -R "$cwd" log --ignore-working-copy --no-graph --color=never \
-        -r 'heads(::@ & bookmarks())' -T 'bookmarks.join(" ") ++ "\n"' 2>/dev/null | head -1)
-    vcs="${BOLD}${MAGENTA}${cp}${RST}${GRAY}${cr}${RST}${DIM}/${RST}${BOLD}${BLUE}${hp}${RST}${GRAY}${hr}${RST}"
-    [ -n "$bookmark" ] && vcs="$vcs${DIM},${RST} ${MAGENTA}${bookmark}${RST}"
-elif [ -n "$cwd" ] && hash=$(git -C "$cwd" rev-parse --short HEAD 2>/dev/null); then
-    branch=$(git -C "$cwd" branch --show-current 2>/dev/null)
-    vcs="${BLUE}${hash}${RST}"
-    [ -n "$branch" ] && vcs="$vcs${DIM},${RST} ${MAGENTA}${branch}${RST}"
+# Where the work stands, rendered like the shell prompt: <repo>/<subdir>, the
+# nearest bookmark bold with the commits above it, the remote state, the files
+# changed in @ and the subject of @-. Outside a jj repository the path stays
+# whole and git's branch and commit follow it.
+short_cwd="${cwd/#$HOME/\~}"
+where=""
+[ -n "$cwd" ] && command -v jj >/dev/null 2>&1 && where=$(jj-where "$cwd" 2>/dev/null)
+if [ -n "$where" ]; then
+    get() { sed -n "s/^$1=//p" <<<"$where"; }
+    line2_left="${MAGENTA}$(get path)${RST}"
+    bookmark=$(get bookmark)
+    if [ -n "$bookmark" ]; then
+        line2_left="$line2_left ${BOLD}${bookmark}${RST}"
+        ahead=$(get ahead)
+        [ "${ahead:-0}" -gt 0 ] && line2_left="$line2_left${BLUE}+${ahead}${RST}"
+        remote=$(get remote)
+        [ -n "$remote" ] && line2_left="$line2_left $remote"
+    fi
+    changes=$(get changes)
+    [ -n "$changes" ] && line2_left="$line2_left ($changes)"
+    parent=$(get parent)
+    [ "${#parent}" -gt 40 ] && parent="${parent:0:39}…"
+    [ -n "$parent" ] && line2_left="$line2_left ${DIM}${parent}${RST}"
+else
+    line2_left="${DIM}${short_cwd}${RST}"
+    if [ -n "$cwd" ] && hash=$(git -C "$cwd" rev-parse --short HEAD 2>/dev/null); then
+        branch=$(git -C "$cwd" branch --show-current 2>/dev/null)
+        vcs="${BLUE}${hash}${RST}"
+        [ -n "$branch" ] && vcs="$vcs${DIM},${RST} ${MAGENTA}${branch}${RST}"
+        line2_left="$line2_left ${DIM}(${RST}$vcs${DIM})${RST}"
+    fi
 fi
 
 # A reference as a terminal hyperlink (OSC 8): github:owner/repo#n opens the
@@ -178,11 +192,8 @@ row() {
     printf '%b' "$right"
 }
 
-short_cwd="${cwd/#$HOME/\~}"
 line1_right="${BCYAN}${model}${RST}"
 [ -n "$ctx" ] && line1_right="$line1_right ${DIM}│${RST} $ctx"
-line2_left="${DIM}${short_cwd}${RST}"
-[ -n "$vcs" ] && line2_left="$line2_left ${DIM}(${RST}$vcs${DIM})${RST}"
 
 row "${BOLD}${session_title}${RST}" "$line1_right"
 echo
