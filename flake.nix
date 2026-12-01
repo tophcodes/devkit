@@ -71,7 +71,8 @@
           mkClaudePlugin = import ./lib/mk-claude-plugin.nix pkgs;
         in rec {
           prose-check = pkgs.callPackage ./packages/prose-check/package.nix {};
-          claude-statusline = pkgs.callPackage ./packages/claude-statusline/package.nix {};
+          jj-where = pkgs.callPackage ./packages/jj-where/package.nix {};
+          claude-statusline = pkgs.callPackage ./packages/claude-statusline/package.nix {inherit jj-where;};
           claude-herdr-status = pkgs.callPackage ./packages/claude-herdr-status/package.nix {};
           system-diff = pkgs.callPackage ./packages/system-diff/package.nix {};
           pt = pkgs.callPackage ./packages/pt/package.nix {};
