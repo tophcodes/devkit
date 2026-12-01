@@ -33,4 +33,9 @@ done
 #
 # hc run returns after --timeout seconds and leaves the command running; 30
 # minutes covers a full `agenix rekey` with a touch per secret.
-exec hc run --timeout 1800 "${opts[@]}" env -u WAYLAND_DISPLAY -u DISPLAY "$@"
+#
+# The popup prints its working directory and the command before running it,
+# so Toph sees where and what a prompt belongs to.
+# shellcheck disable=SC2016 # expanded by the inner bash
+exec hc run --timeout 1800 "${opts[@]}" env -u WAYLAND_DISPLAY -u DISPLAY \
+  bash -c 'printf "\033[2m%s\033[0m\n\$ %s\n\n" "$PWD" "${*@Q}"; exec "$@"' pt "$@"
