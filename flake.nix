@@ -77,6 +77,8 @@
           system-diff = pkgs.callPackage ./packages/system-diff/package.nix {};
           pt = pkgs.callPackage ./packages/pt/package.nix {};
           openspec-skills = pkgs.callPackage ./packages/openspec-skills/package.nix {};
+          # The CLI the openspec skills call, at the version they were generated from.
+          inherit (pkgs) openspec;
           inherit ((pkgs.extend self.overlays.helix)) helix;
           claude-jj-guard = pkgs.callPackage ./packages/claude-jj-guard/package.nix {inherit mkClaudePlugin;};
           claude-prose-guard = pkgs.callPackage ./packages/claude-prose-guard/package.nix {inherit mkClaudePlugin prose-check;};
