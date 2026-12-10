@@ -12,8 +12,10 @@ if [ $# -eq 0 ]; then
 fi
 
 opts=()
+capture=yes
 while [ $# -gt 0 ]; do
   case $1 in
+    --on | --bg) capture= ;;&
     --name | --cwd | --on | --label | --parent | --timeout)
       opts+=("$1" "$2")
       shift 2
@@ -36,6 +38,23 @@ done
 #
 # The popup prints its working directory and the command before running it,
 # so Toph sees where and what a prompt belongs to.
+#
+# hc run prints what the popup's screen shows: the banner, the command's
+# stdout and its stderr in one stream. When pt's stdout is no terminal, the
+# command's stdout goes to a file instead, pt prints the screen to stderr and
+# then the file to stdout, so `pt age -d x.age | jq` gets only the command's
+# stdout. With --on or --bg nothing waits for the file here, and pt passes the
+# screen through as it is.
+run=(hc run --timeout 1800 "${opts[@]}" env -u WAYLAND_DISPLAY -u DISPLAY)
 # shellcheck disable=SC2016 # expanded by the inner bash
-exec hc run --timeout 1800 "${opts[@]}" env -u WAYLAND_DISPLAY -u DISPLAY \
-  bash -c 'printf "\033[2m%s\033[0m\n\$ %s\n\n" "$PWD" "${*@Q}"; exec "$@"' pt "$@"
+banner='printf "\033[2m%s\033[0m\n\$ %s\n\n" "$PWD" "${*@Q}"'
+if [ -t 1 ] || [ -z "$capture" ]; then
+  exec "${run[@]}" bash -c "$banner"'; exec "$@"' pt "$@"
+fi
+out=$(mktemp)
+trap 'rm -f "$out"' EXIT
+code=0
+# shellcheck disable=SC2016 # expanded by the inner bash
+"${run[@]}" PT_STDOUT="$out" bash -c "$banner"'; exec "$@" >"$PT_STDOUT"' pt "$@" >&2 || code=$?
+cat "$out"
+exit "$code"
