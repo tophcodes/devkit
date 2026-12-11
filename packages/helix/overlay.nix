@@ -6,9 +6,12 @@
 # - The statusline element `file-stale-indicator` shows `[stale]` when the file
 #   on disk changed after the document last read or wrote it.
 # - When HERDR_OPEN is set, which only the workbench mods do when they start
-#   hx, A-F12, A-F11, A-F10 and A-F9 run the commands the mods press them for.
-#   These bindings merge after the user and workspace configs, so neither can
-#   shadow them; outside the workbench the keys stay unbound.
+#   hx, A-F12, A-F11, A-F10, A-F9 and A-F8 run the commands the mods press them
+#   for. These bindings merge after the user and workspace configs, so neither
+#   can shadow them; outside the workbench the keys stay unbound.
+# - When HERDR_OPEN is set, hx writes its open buffers to `$HERDR_OPEN.buffers`
+#   whenever they or the focused one change, as JSON
+#   `{"current": <path or null>, "buffers": [<path>, …]}` in buffer order.
 # nixpkgs builds helix-unwrapped and wraps it as helix, so the patches go on
 # helix-unwrapped. They are appended to the patches already there, so an
 # overlay applied after this one can append more.

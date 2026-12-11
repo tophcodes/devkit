@@ -1,8 +1,39 @@
+diff --git a/helix-term/src/application.rs b/helix-term/src/application.rs
+index 43166a2..6cb6328 100644
+--- a/helix-term/src/application.rs
++++ b/helix-term/src/application.rs
+@@ -68,6 +68,7 @@ pub struct Application {
+     signals: Signals,
+     jobs: Jobs,
+     lsp_progress: LspProgressMap,
++    herdr_buffers: Option<crate::herdr::BufferExport>,
+ }
+ 
+ #[cfg(feature = "integration")]
+@@ -253,12 +254,18 @@ pub fn new(args: Args, config: Config, lang_loader: syntax::Loader) -> Result<Se
+             signals,
+             jobs: Jobs::new(),
+             lsp_progress: LspProgressMap::new(),
++            herdr_buffers: crate::herdr::BufferExport::from_env(),
+         };
+ 
+         Ok(app)
+     }
+ 
+     async fn render(&mut self) {
++        // Every change to the documents or the focus ends in a render.
++        if let Some(export) = &mut self.herdr_buffers {
++            export.update(&self.editor);
++        }
++
+         if self.compositor.full_redraw {
+             self.terminal.clear().expect("Cannot clear the terminal");
+             self.compositor.full_redraw = false;
 diff --git a/helix-term/src/config.rs b/helix-term/src/config.rs
-index bcba8d8..89ad36e 100644
+index bcba8d8..e552558 100644
 --- a/helix-term/src/config.rs
 +++ b/helix-term/src/config.rs
-@@ -122,10 +122,37 @@ pub fn load_default() -> Result<Config, ConfigLoadError> {
+@@ -122,10 +122,40 @@ pub fn load_default() -> Result<Config, ConfigLoadError> {
              fs::read_to_string(helix_loader::config_file()).map_err(ConfigLoadError::Error);
          let local_config = fs::read_to_string(helix_loader::workspace_config_file())
              .map_err(ConfigLoadError::Error);
@@ -26,12 +57,15 @@ index bcba8d8..89ad36e 100644
 +///   (empty for HEAD).
 +/// - A-F9 diffs the current document against the file named in
 +///   `$HERDR_OPEN.base-file`.
++/// - A-F8 closes the buffer of the path in `$HERDR_OPEN.close`; a modified one
++///   stays open with buffer-close's error.
 +const HERDR_KEYS: &str = r#"
 +[normal]
 +A-F12 = ":open %sh{sh -c 'cat \"$HERDR_OPEN\"'}"
 +A-F11 = ":theme herdr"
 +A-F10 = ":diff-base %sh{sh -c 'cat \"$HERDR_OPEN.base\" 2>/dev/null; true'}"
 +A-F9 = ":diff-base-file %sh{sh -c 'cat \"$HERDR_OPEN.base-file\"'}"
++A-F8 = ":buffer-close %sh{sh -c 'cat \"$HERDR_OPEN.close\"'}"
 +"#;
 +
 +fn herdr_keys() -> HashMap<Mode, KeyTrie> {
@@ -41,7 +75,7 @@ index bcba8d8..89ad36e 100644
  #[cfg(test)]
  mod tests {
      use super::*;
-@@ -174,6 +201,28 @@ fn parsing_keymaps_config_file() {
+@@ -174,6 +204,28 @@ fn parsing_keymaps_config_file() {
          );
      }
  
@@ -59,7 +93,7 @@ index bcba8d8..89ad36e 100644
 +        merge_keys(&mut keys, herdr_keys());
 +
 +        let herdr = herdr_keys();
-+        for key in ["A-F12", "A-F11", "A-F10", "A-F9"] {
++        for key in ["A-F12", "A-F11", "A-F10", "A-F9", "A-F8"] {
 +            let key: KeyEvent = key.parse().unwrap();
 +            let bound = keys[&Mode::Normal].search(&[key]);
 +            assert!(bound.is_some());
@@ -70,3 +104,111 @@ index bcba8d8..89ad36e 100644
      #[test]
      fn keys_resolve_to_correct_defaults() {
          // From serde default
+diff --git a/helix-term/src/herdr.rs b/helix-term/src/herdr.rs
+new file mode 100644
+index 0000000..1d6a61f
+--- /dev/null
++++ b/helix-term/src/herdr.rs
+@@ -0,0 +1,90 @@
++//! The open buffers, written for the herdr workbench mods. A helix started with
++//! HERDR_OPEN writes `$HERDR_OPEN.buffers` whenever the documents or the focused
++//! document change: `{"current": <path or null>, "buffers": [<path>, …]}`, the
++//! absolute paths in buffer order. Scratch buffers have no path and are left out.
++
++use std::path::{Path, PathBuf};
++
++use helix_view::Editor;
++
++pub struct BufferExport {
++    path: PathBuf,
++    written: Option<String>,
++}
++
++impl BufferExport {
++    /// The export of a helix started with a non-empty HERDR_OPEN, else None.
++    pub fn from_env() -> Option<Self> {
++        let open = std::env::var_os("HERDR_OPEN").filter(|v| !v.is_empty())?;
++        let mut path = open;
++        path.push(".buffers");
++        Some(Self {
++            path: path.into(),
++            written: None,
++        })
++    }
++
++    /// Writes the file when its content differs from the last write. Called on
++    /// every render, so comparing the rendered JSON stays cheap: one string per
++    /// open document.
++    pub fn update(&mut self, editor: &Editor) {
++        let current = doc!(editor).path().map(PathBuf::as_path);
++        let text = buffers_json(current, editor.documents().filter_map(|d| d.path()));
++        if self.written.as_ref() == Some(&text) {
++            return;
++        }
++        match write_atomic(&self.path, &text) {
++            Ok(()) => self.written = Some(text),
++            Err(err) => log::warn!("cannot write {}: {err}", self.path.display()),
++        }
++    }
++}
++
++fn buffers_json<'a>(
++    current: Option<&Path>,
++    buffers: impl Iterator<Item = &'a PathBuf>,
++) -> String {
++    let path = |p: &Path| p.to_string_lossy().into_owned();
++    serde_json::json!({
++        "current": current.map(path),
++        "buffers": buffers.map(|p| path(p)).collect::<Vec<_>>(),
++    })
++    .to_string()
++}
++
++/// A reader never sees a half-written file: the text goes to a temporary file
++/// beside `path`, which then replaces it.
++fn write_atomic(path: &Path, text: &str) -> std::io::Result<()> {
++    let mut tmp = path.as_os_str().to_owned();
++    tmp.push(".tmp");
++    std::fs::write(&tmp, text)?;
++    std::fs::rename(&tmp, path)
++}
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++
++    #[test]
++    fn json_lists_paths_in_order_and_the_current_one() {
++        let buffers = [PathBuf::from("/r/b.rs"), PathBuf::from("/r/a \"q\".md")];
++        let text = buffers_json(Some(Path::new("/r/b.rs")), buffers.iter());
++        let value: serde_json::Value = serde_json::from_str(&text).unwrap();
++        assert_eq!(value["current"], "/r/b.rs");
++        assert_eq!(
++            value["buffers"],
++            serde_json::json!(["/r/b.rs", "/r/a \"q\".md"])
++        );
++        assert!(buffers_json(None, [].iter()).contains("\"current\":null"));
++    }
++
++    #[test]
++    fn write_replaces_the_file_and_leaves_no_temporary_one() {
++        let dir = tempfile::tempdir().unwrap();
++        let path = dir.path().join("open.buffers");
++        write_atomic(&path, "one").unwrap();
++        write_atomic(&path, "two").unwrap();
++        assert_eq!(std::fs::read_to_string(&path).unwrap(), "two");
++        assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 1);
++    }
++}
+diff --git a/helix-term/src/lib.rs b/helix-term/src/lib.rs
+index 75b6747..e72fe36 100644
+--- a/helix-term/src/lib.rs
++++ b/helix-term/src/lib.rs
+@@ -8,6 +8,7 @@
+ pub mod config;
+ pub mod events;
+ pub mod health;
++mod herdr;
+ pub mod job;
+ pub mod keymap;
+ pub mod ui;
