@@ -3,7 +3,7 @@
 ## 1. Data
 
 - [x] 1.1 Add history and op log reads with `--ignore-working-copy` to `vcs.js`; verify `jj op log` gains no operation while reading in a workspace with edits
-- [ ] 1.2 Port the lane layout from git-panel's `lanes.js` with its tests; verify the tests pass under node
+- [x] 1.2 Port the lane layout from git-panel's `lanes.js` with its tests; verify the tests pass under node
 
 ## 2. Tab
 
