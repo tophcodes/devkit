@@ -10,6 +10,13 @@
 # range on tailscale0 for that, and the managed CLAUDE.md tells every Claude
 # Code session here to serve on that range and to print paths and URLs the mod
 # can open.
+#
+# Every agent session here works in a jj workspace and bookmark of its own,
+# which muster creates. A second drop-in registers muster's write gate, which
+# tells a session on its first write into a human's checkout how to move into
+# a session, and its Stop hook. `devkit.herdr.muster.sessionPlaces` sets
+# MUSTER_SESSION_PLACES for shells and Claude Code alike, so both find the
+# same sessions.
 {localInputs}: {
   config,
   lib,
@@ -19,7 +26,25 @@
   packages = localInputs.self.packages.${pkgs.stdenv.hostPlatform.system};
   cfg = config.devkit.herdr.core;
   ports = config.devkit.herdr.devPorts;
+
+  # The write gate runs before every agent write, so the binary is a store
+  # path: a missing binary would leave the gate silently absent.
+  musterPackage = localInputs.muster.packages.${pkgs.stdenv.hostPlatform.system}.default;
+  muster = lib.getExe musterPackage;
+  places = config.devkit.herdr.muster.sessionPlaces;
+  placesVar = lib.concatStringsSep ":" (lib.mapAttrsToList (repos: sessions: "${repos}=${sessions}") places);
 in {
+  options.devkit.herdr.muster.sessionPlaces = lib.mkOption {
+    type = lib.types.attrsOf lib.types.str;
+    default = {};
+    example = {"/home/toph/code/hausgold" = "/home/toph/code/hausgold/sessions";};
+    description = ''
+      Repository trees whose sessions muster creates in a folder of their own,
+      from the tree to that folder. Sessions of other repositories go to
+      muster's default sessions root.
+    '';
+  };
+
   options.devkit.herdr.devPorts = lib.mkOption {
     type = lib.types.nullOr (lib.types.submodule {
       options = {
@@ -56,12 +81,48 @@ in {
 
   config = lib.mkMerge [
     {
-      environment.systemPackages = [packages.helix pkgs.jujutsu pkgs.git];
+      environment.systemPackages = [packages.helix pkgs.jujutsu pkgs.git musterPackage];
 
       environment.etc."claude-code/managed-settings.d/60-herdr.json".text = builtins.toJSON {
         inherit (packages.claude-herdr-status) hooks;
       };
+
+      # The Stop hook records and never blocks, so every failure maps to exit
+      # 1: Claude Code reads exit 2 as "do not stop", and clap exits 2 on an
+      # unknown subcommand.
+      environment.etc."claude-code/managed-settings.d/61-muster.json".text = builtins.toJSON ({
+          hooks = {
+            PreToolUse = [
+              {
+                matcher = "Write|Edit|MultiEdit|NotebookEdit";
+                hooks = [
+                  {
+                    type = "command";
+                    command = "${muster} hook pretooluse";
+                  }
+                ];
+              }
+            ];
+            Stop = [
+              {
+                hooks = [
+                  {
+                    type = "command";
+                    command = "${muster} hook stop || exit 1";
+                  }
+                ];
+              }
+            ];
+          };
+        }
+        // lib.optionalAttrs (places != {}) {
+          env.MUSTER_SESSION_PLACES = placesVar;
+        });
     }
+
+    (lib.mkIf (places != {}) {
+      environment.sessionVariables.MUSTER_SESSION_PLACES = placesVar;
+    })
 
     (lib.mkIf (ports != null) {
       networking.firewall.interfaces.tailscale0.allowedTCPPortRanges = [ports];

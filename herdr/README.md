@@ -37,6 +37,19 @@ file, `alt-f11` loads the `herdr` theme, `alt-f10` runs `:diff-base` and
 diffs against from the range it marks, and opens a file as a read-only
 snapshot when the range ends below the working copy.
 
+Every agent session works in a jj workspace and bookmark of its own, and
+muster creates both. The module installs muster from devkit's `muster` input
+and registers two of its hooks for every Claude Code session on the machine,
+in a second managed settings drop-in. The write gate runs before every write.
+On a session's first write into a checkout of the human's own, it tells the
+agent how to move into a session. The Stop hook records the background work
+still in flight at the end of each turn; it exits with 1 on every failure,
+because Claude Code reads exit 2 as "do not stop". The option
+`devkit.herdr.muster.sessionPlaces` maps a repository tree to the folder its
+sessions go to. The module sets `MUSTER_SESSION_PLACES` from it for shells and
+in the drop-in's `env` for Claude Code, so both create and find sessions in
+the same folders.
+
 herdr-app on macOS does not reload a mod when a file behind a linked folder
 changes. To work on the mods against such a machine, run
 `just herdr-sync <ssh-host>`: it copies the layout file and the four mod

@@ -33,6 +33,29 @@
         "type": "github"
       }
     },
+    "muster": {
+      "inputs": {
+        "flake-parts": [
+          "flake-parts"
+        ],
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1796988728,
+        "narHash": "sha256-89UrFXplTbojYmkrduzulH3Czx2jcD4izsNkZnPqHLc=",
+        "owner": "tophcodes",
+        "repo": "muster",
+        "rev": "54d4f3ae732e12dee732511de7f5a14920916da7",
+        "type": "github"
+      },
+      "original": {
+        "owner": "tophcodes",
+        "repo": "muster",
+        "type": "github"
+      }
+    },
     "nixpkgs": {
       "locked": {
         "lastModified": 1795234589,
@@ -68,6 +91,7 @@
       "inputs": {
         "flake-parts": "flake-parts",
         "import-tree": "import-tree",
+        "muster": "muster",
         "nixpkgs": "nixpkgs",
         "treefmt-nix": "treefmt-nix"
       }

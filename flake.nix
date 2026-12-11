@@ -10,6 +10,12 @@
     };
     # Only the template checks use it; projects declare it themselves.
     import-tree.url = "github:vic/import-tree";
+    # Session directories and bookmarks for agents; modules.nixos.herdr installs it.
+    muster = {
+      url = "github:tophcodes/muster";
+      inputs.nixpkgs.follows = "nixpkgs";
+      inputs.flake-parts.follows = "flake-parts";
+    };
   };
 
   outputs = inputs @ {
@@ -49,8 +55,8 @@
         modules.homeManager.claude = flake-parts-lib.importApply ./modules/claude.nix {localInputs = inputs;};
         # Links the herdr workbench from a devkit checkout; see herdr/README.md.
         modules.homeManager.herdr = ./modules/herdr.nix;
-        # A machine the workbench's tabs run on: hx, jj, git, the status hooks
-        # and optionally the boot unit for herdr-core.
+        # A machine the workbench's tabs run on: hx, jj, git, muster, the
+        # status and muster hooks and optionally the boot unit for herdr-core.
         modules.nixos.herdr = flake-parts-lib.importApply ./modules/herdr-machine.nix {localInputs = inputs;};
         # Helix with the diff-base commands and the stale indicator the workbench uses.
         overlays.helix = import ./packages/helix/overlay.nix;
@@ -83,6 +89,38 @@
         checks.template-python =
           pkgs.linkFarmFromDrvs "template-python"
           (builtins.attrValues (templateFlake ./templates/python).checks.${system});
+
+        # Evaluates modules.nixos.herdr on a container and checks the files and
+        # variables it renders for muster.
+        checks.herdr-machine = let
+          machine = nixpkgs.lib.nixosSystem {
+            inherit system;
+            modules = [
+              self.modules.nixos.herdr
+              {
+                boot.isContainer = true;
+                system.stateVersion = "26.05";
+                devkit.herdr.muster.sessionPlaces."/srv/repos" = "/srv/sessions";
+              }
+            ];
+          };
+          inherit (machine) config;
+          etc = name: pkgs.writeText name config.environment.etc."claude-code/managed-settings.d/${name}".text;
+        in
+          assert builtins.elem inputs.muster.packages.${system}.default config.environment.systemPackages;
+            pkgs.runCommand "herdr-machine" {nativeBuildInputs = [pkgs.jq];} ''
+              muster=${pkgs.lib.getExe inputs.muster.packages.${system}.default}
+              $muster --version
+              jq -e --arg m "$muster" '
+                .hooks.PreToolUse == [{matcher: "Write|Edit|MultiEdit|NotebookEdit",
+                  hooks: [{type: "command", command: ($m + " hook pretooluse")}]}]
+                and .hooks.Stop == [{hooks: [{type: "command", command: ($m + " hook stop || exit 1")}]}]
+                and .env == {MUSTER_SESSION_PLACES: "/srv/repos=/srv/sessions"}
+              ' ${etc "61-muster.json"}
+              jq -e '.hooks.Stop | length == 1' ${etc "60-herdr.json"}
+              test '${config.environment.sessionVariables.MUSTER_SESSION_PLACES}' = /srv/repos=/srv/sessions
+              touch $out
+            '';
       };
     });
 }
