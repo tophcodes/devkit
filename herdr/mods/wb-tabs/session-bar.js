@@ -1,6 +1,6 @@
 // The session bar over the sheet (`{ part: "tabs" }`): the shown session's tabs as one segmented
-// card. AGENT stands for the session's agent tab; after it, while the session's helix tab runs
-// hx, a horizontally scrolling group holds one pill per buffer that hx has open, named by the
+// card. AGENT stands for the session's agent tab; after it, while the session's helix tab's
+// terminal is live, a horizontally scrolling group holds one pill per buffer that hx has open, named by the
 // file and with the path relative to the repository as tooltip. The segment of the shown tab
 // takes the sheet's colour and feet, as herdr's sheet-tabs draws the active tab; inside the
 // group, the pill of hx's focused buffer is highlighted while the helix tab shows.
@@ -85,7 +85,8 @@ export default class SessionBar {
     const space = spaces().find((s) => s.active);
     const machine = space?.machine ?? null;
     const helix = space ? helixTab(terminals(), panes(), space.id, machine) : null;
-    const key = helix?.running ? `${machine ?? ""}\n${space.id}` : null;
+    // The terminal ends with hx, so a live one means its buffers file is current.
+    const key = helix ? `${machine ?? ""}\n${space.id}\n${helix.address}` : null;
     if (key !== this.key) {
       this.key = key;
       this.follow(key ? { path: buffersPath(space.id), on: machine } : null, cx);
@@ -99,7 +100,7 @@ export default class SessionBar {
     if (!space) return bar;
 
     const parsed = this.text === null ? null : parseBuffers(this.text);
-    const pills = helix?.running ? pillsOf(parsed, helix.folder) : [];
+    const pills = helix ? pillsOf(parsed, helix.folder) : [];
     const shownTab = space.tabs.find((tab) => tab.active)?.id ?? null;
     const boardShown = findNode(root, "view")?.active === "board-view";
     const active = activeSegment({ shownTab, helixTabId: helix?.tab ?? null, pills: pills.length, boardShown });
