@@ -11,12 +11,13 @@ import { Button, v_flex } from "gpui-base";
 import { spaces, checking, run, theme, window, shared, setShared, layout } from "herdr";
 import { SIDEBAR, DEFAULT_SIDEBAR_WIDTH, expanded, findNode, railWidth, sidebarMode, sidebarWidthKey, resizeSidebar, rememberWidth, toggleSidebar, hideSidebar, showSidebar } from "./sidebar.js";
 
-// The panel buttons, top to bottom.
+// The panel buttons, top to bottom, in two groups divided by a line: the repository's (files,
+// version control, OpenSpec changes) above, the session's (shared artifacts) below.
 const PANELS = [
-  { id: "files", label: "Files", icon: "mods/files/file.svg" },
-  { id: "changes", label: "Changes", icon: "mods/changes/changes.svg" },
-  { id: "openspec", label: "OpenSpec", icon: "mods/wb-tabs/openspec.svg" },
-  { id: "artifacts", label: "Artifacts", icon: "mods/wb-tabs/artifacts.svg" },
+  { id: "files", label: "Files", icon: "mods/files/file.svg", scope: "repo" },
+  { id: "changes", label: "Version control", icon: "mods/changes/changes.svg", scope: "repo" },
+  { id: "openspec", label: "Changes", icon: "mods/wb-tabs/openspec.svg", scope: "repo" },
+  { id: "artifacts", label: "Shared artifacts", icon: "mods/wb-tabs/artifacts.svg", scope: "session" },
 ];
 
 const showView = child => run("layout.select", { stack: "view", child });
@@ -151,6 +152,12 @@ export default class Rail extends View {
         .text_color(t.muted).hover(s => s.bg(t.hover).text_color(t.foreground)).focus(s => s.bg(t.selected))
         .accessibility_label("Show sidebar").tooltip("Show sidebar").on_mouse_down("left", stop)
         .on_click(toggleSidebar).child(svg("mods/workspace-chrome/sidebar.svg").size(15))))
-      .when(!boardShown, el => el.children(PANELS.filter(p => enabled.includes(p.id)).map(panelButton)));
+      .when(!boardShown, el => {
+        const shown = PANELS.filter(p => enabled.includes(p.id));
+        const repo = shown.filter(p => p.scope === "repo"), session = shown.filter(p => p.scope === "session");
+        return el.children(repo.map(panelButton))
+          .when(repo.length > 0 && session.length > 0, el => el.child(div().w(20).h(1).my(4).flex_none().bg(t.border)))
+          .children(session.map(panelButton));
+      });
   }
 }
