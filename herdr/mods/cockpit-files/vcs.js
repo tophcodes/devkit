@@ -1,4 +1,4 @@
-// Repository facts for the explorer, from jj or git. Every function takes the repo
+// Repository facts for the workbench mods, from jj or git. Every function takes the repo
 // `{ kind: "jj" | "git" | null, root, on }` (`on`: the machine it lives on, null for this
 // one) and returns plain data. Everything runs on that machine.
 //
@@ -15,7 +15,7 @@ const BELOW = 5;
 const ABOVE = 100;
 
 // git gets --no-optional-locks: it then writes nothing under .git, so the folder watch
-// does not fire on the explorer's own reads.
+// does not fire on these reads.
 async function run(repo, cmd, args) {
   const r = await exec(cmd, cmd === "git" ? ["--no-optional-locks", ...args] : args, { cwd: repo.root, on: repo.on });
   if (r.code !== 0) throw new Error((r.stderr || `${cmd} failed`).trim().split("\n")[0]);

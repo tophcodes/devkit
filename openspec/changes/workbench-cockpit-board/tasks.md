@@ -40,7 +40,7 @@
 - [ ] 5.2 Rework the sidebar into host, space, tab, pane with the new-space picker; verify a space on fram and one on endurance
 - [ ] 5.3 Put the cockpit and the board into a stack with the switch at the top centre, the OpenSpec default and the per-space override; verify the override survives a restart
 - [ ] 5.4 Build the cockpit column: change tasks, file tree with change marks, read-only diff popup on the parser of powertools git-diff; verify with an agent that changed two files
-- [ ] 5.5 Remove the explorer mod, the Helix glue and the three `editor.js` copies, and update `modules/herdr.nix`, `just herdr-sync` and `herdr/README.md`; verify `just check`
+- [x] 5.5 Remove the explorer mod, the Helix glue and the three `editor.js` copies, and update `modules/herdr.nix`, `just herdr-sync` and `herdr/README.md`; verify `just check`
 
 ## Workflow follow-up
 

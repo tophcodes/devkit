@@ -6,8 +6,27 @@
 
 import { View, div, svg, image } from "gpui-kit";
 import { h_flex } from "gpui-base";
-import { panes, props, run, theme, home } from "herdr";
-import { paneFolder, splitIn, editorOf, tabFolder, EXPLORER } from "./editor.js";
+import { panes, props, run, terminals, theme, home } from "herdr";
+
+// The folder a pane works in: its terminal's `herdr.folder` label, else its live folder.
+function paneFolder(pane) {
+  const label = pane?.terminal ? terminals().find((t) => t.address === pane.terminal)?.labels?.["herdr.folder"] : null;
+  return label || pane?.cwd || null;
+}
+
+// The tab's folder: that of its first agent's pane, else of its first terminal's.
+function tabFolder(tab) {
+  const shells = panes().filter((p) => p.tab === tab && p.terminal);
+  return paneFolder(shells.find((p) => p.program?.agent || p.status) ?? shells[0]);
+}
+
+// Splits a terminal off `pane`, starting in the tab's folder.
+function splitIn(pane, direction) {
+  const p = panes().find((x) => x.pane === pane);
+  if (!p) return;
+  run("pane.focus", { pane });
+  run("terminal.open", { folder: tabFolder(p.tab) ?? undefined, place: direction });
+}
 
 function icon(p, size, color) {
   if (!p?.icon) return null;
@@ -46,9 +65,7 @@ export default class Pane extends View {
     const t = theme();
     const p = this.me();
     if (!p) return div();
-    // The explorer and the tab's own hx belong to the tab, so they show the tab's folder.
-    const own = p.mod === EXPLORER ? "Explorer" : p.terminal && editorOf(p.tab)?.address === p.terminal ? "Helix" : null;
-    const name = own || ((p.program?.agent || p.program?.shell) && p.program.name) || p.title || p.program?.name || "shell";
+    const name = ((p.program?.agent || p.program?.shell) && p.program.name) || p.title || p.program?.name || "shell";
     const pic = icon(p.program, 14, t.dim);
     const st = p.status;
     const pane = p.pane;
@@ -66,14 +83,14 @@ export default class Pane extends View {
       .on_click(() => run("pane.focus", { pane }))
       .when(Boolean(pic), (el) => el.child(pic))
       .child(div().flex_none().truncate().max_w(260).font_medium().text_color(t.foreground).child(name))
-      .child(div().flex_1().truncate().text_color(t.dim).child(folder(own ? tabFolder(p.tab) : paneFolder(p))))
+      .child(div().flex_1().truncate().text_color(t.dim).child(folder(paneFolder(p))))
       .when(st === "working", el => el.child(svg("mods/workspace-chrome/spinner.svg").size(12).flex_none().text_color(t.working).spin(900)))
       .when(st === "blocked", el => el.child(div().flex_none().px(6).h(18).flex().items_center().rounded(5).bg(t.blocked + "26").text_size(10.5).font_semibold().text_color(t.blocked).child("Needs you")))
       .when(st === "done", el => el.child(div().size(7).flex_none().rounded(4).bg(t.done)))
       .when(this.hovered, el => el
         .child(this.button(t, `ph-r-${pane}`, "split-right", () => splitIn(pane, "right")))
         .child(this.button(t, `ph-d-${pane}`, "split-down", () => splitIn(pane, "down")))
-        .when(p.mod !== EXPLORER, (el) => el.child(this.button(t, `ph-z-${pane}`, p.zoomed ? "unzoom" : "zoom", "pane.zoom", { pane })))
+        .child(this.button(t, `ph-z-${pane}`, p.zoomed ? "unzoom" : "zoom", "pane.zoom", { pane }))
         .child(this.button(t, `ph-x-${pane}`, "close", "pane.close", { pane })));
   }
 }

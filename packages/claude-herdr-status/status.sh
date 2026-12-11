@@ -11,15 +11,15 @@
 #
 # The script also labels its terminal with the repository the session works
 # in, because herdr reads a terminal's folder from the process, which stays
-# where the session started, and ignores OSC 7. The explorer mods and the
-# pane header read the labels:
+# where the session started, and ignores OSC 7. The workbench mods read the
+# labels:
 # - `herdr.folder`: the repository of the session's start folder, then of
 #   each file it writes. A `cd` to look around moves nothing.
 # - `herdr.folders`: the last eight repositories written to, newest first,
 #   separated by ":".
 # - `herdr.bases`: `<repository>=<commit>` per repository written to,
 #   separated by ":": where it stood before the session's first write. The
-#   explorer diffs from there by default.
+#   cockpit's file tree marks the changes since then.
 # - `herdr.change`: the OpenSpec change the session works on, set at the
 #   start and after each write, and removed when there is none. In a jj
 #   repository at `herdr.folder`, it is the first of these names that has a

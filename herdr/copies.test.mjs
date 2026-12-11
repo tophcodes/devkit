@@ -6,9 +6,7 @@ import { readFileSync } from "node:fs";
 
 // File name → the mods that hold a copy of it.
 const COPIES = {
-  "vcs.js": ["explorer", "cockpit-files", "jj-history"],
-  "lanes.js": ["explorer", "jj-history"],
-  "editor.js": ["explorer", "workbench-tabs", "workbench-pane"],
+  "vcs.js": ["cockpit-files", "jj-history"],
   "link.js": ["remote-links", "cockpit-files", "file-finder"],
   "markdown.js": ["remote-links", "cockpit-files", "file-finder"],
   "text.js": ["remote-links", "cockpit-files", "file-finder"],

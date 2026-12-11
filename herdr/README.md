@@ -22,9 +22,9 @@ runs along the bottom. This folder mirrors the herdr-app home
   `mods/wb-topbar`: the bar with the Agent | Board switch.
   `mods/cockpit-tasks`, `mods/cockpit-switch`: the tasks block and the
   Files | History switch of the cockpit column.
-- `mods/explorer`, `mods/workbench-tabs`, `mods/workbench-pane`: its mods.
-  `editor.js` exists in all three, because a mod cannot import from another
-  mod's folder. Keep the three copies identical.
+- `mods/workbench-pane`: the header of each pane in the cockpit, with the
+  program, its folder and the agent's state, and buttons that split, zoom and
+  close the pane.
 - `mods/remote-links`: the layout's file viewer and link handler. A Ctrl-click
   on a file in any terminal, on this machine or another one, opens an image, a
   Markdown file or a text file in a dialog: the Markdown file with its relative
@@ -48,7 +48,7 @@ runs along the bottom. This folder mirrors the herdr-app home
   machine, with every file changed since the agent's first write marked. A
   click on a changed file opens its diff in `mods/diff-view`, a click on any
   other file opens it through the file viewer. It holds copies of
-  `mods/explorer/vcs.js` and of `link.js`, `markdown.js` and `text.js` from
+  `vcs.js` from `mods/jj-history` and of `link.js`, `markdown.js` and `text.js` from
   `mods/remote-links`; keep the copies identical.
 - `mods/diff-view`: a read-only unified diff in a dialog, from `jj diff --git`
   in a jj repository and `git diff` elsewhere.
@@ -82,17 +82,12 @@ home as symlinks to a devkit checkout, so an edit in the checkout reloads the
 running window. herdr-app writes `jsconfig.json` and `*.d.ts` into each mod
 folder; `.gitignore` keeps them out.
 
-The labels the explorer reads come from `claude-herdr-status`, the Claude Code
+The labels the workbench mods read come from `claude-herdr-status`, the Claude Code
 hook script in `packages/claude-herdr-status`; its `hooks` attribute holds the
 Claude Code hooks that run it. Every machine a tab's terminals run on imports
 the NixOS module `modules.nixos.herdr`: it installs jj, git and the Helix from
 `overlays.helix` (`packages/helix`), registers those hooks for every Claude
-Code session there, and can start herdr-core at boot. That Helix binds the
-keys the mods press, in an hx started with `HERDR_OPEN` set: `alt-f12` opens a
-file, `alt-f11` loads the `herdr` theme, `alt-f10` runs `:diff-base` and
-`alt-f9` runs `:diff-base-file`. The explorer sets the commit the tab's hx
-diffs against from the range it marks, and opens a file as a read-only
-snapshot when the range ends below the working copy.
+Code session there, and can start herdr-core at boot.
 
 Every agent session works in a jj workspace and bookmark of its own, and
 muster creates both. The module installs muster from devkit's `muster` input
@@ -127,8 +122,8 @@ first parent in `diff-view`. The tab reads with `--ignore-working-copy`, so it
 never snapshots a working copy or adds an operation, and `@` shows as of jj's
 last snapshot. It reads only while it is on screen: a local repository again
 on every new operation, a remote one every 10 seconds. Each view shows at most
-500 entries. The mod holds copies of `vcs.js` and `lanes.js` from
-`mods/explorer`; keep them identical.
+500 entries. `mods/cockpit-files` holds a copy of its `vcs.js`; keep the
+two identical.
 
 After a change, run `herdr-app check` on each changed mod folder.
 `copies.test.mjs` fails when two copies of a shared helper differ; a new

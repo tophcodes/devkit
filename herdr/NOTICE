@@ -10,8 +10,8 @@ LICENSES/Apache-2.0.txt.
 
 - mods/file-finder/match.js, list.js, recent.js and main.js are modified from
   its go-to-file mod.
-- mods/explorer/lanes.js is a modified copy of the `lanes.js` of its git-panel
-  mod; mods/jj-history/lanes.js is an identical copy of that file.
+- mods/jj-history/lanes.js is a modified copy of the `lanes.js` of its
+  git-panel mod.
 - mods/diff-view/wrap.js and mods/diff-view/syntax.js are copies of the files
   of the same name in its git-diff mod; mods/diff-view/diff.js and
   mods/diff-view/wrap.test.mjs are modified copies of `diff.js` and

@@ -216,25 +216,6 @@
                           ]
                         }
                       ]
-                    },
-                    {
-                      "id": "explorer-sidebar",
-                      "type": "block",
-                      "hidden": true,
-                      "size": {
-                        "px": 400
-                      },
-                      "min": 260,
-                      "max": 900,
-                      "radius": 10,
-                      "background": "background",
-                      "border": {
-                        "width": 1,
-                        "color": "border"
-                      },
-                      "content": {
-                        "mod": "explorer"
-                      }
                     }
                   ]
                 },
