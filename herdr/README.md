@@ -25,15 +25,23 @@ runs along the bottom. This folder mirrors the herdr-app home
 - `mods/workbench-pane`: the header of each pane in the cockpit, with the
   program, its folder and the agent's state, and buttons that split, zoom and
   close the pane.
-- `mods/wb-tabs`: the tab row, a copy of herdr-app's `sheet-tabs` with a
-  third panel button, Board, beside Files and Changes. Board shows
-  `mods/change-board` in the right panel: the shown space's OpenSpec changes
-  in the sections idea, proposed, in progress and archived. A click on a
-  section's header folds it, and the shared state `change-board.folded` keeps
-  the folds. A click on a card opens `mods/change-issue`, a dialog that lays
-  the change out like a GitHub issue: the proposal, the tasks as a checklist,
-  the design and spec deltas, the agents labelled with the change and its
-  artifacts.
+- `mods/wb-tabs`: the tab row, a copy of herdr-app's `sheet-tabs`. When the
+  shown space's folder holds `openspec/` on its machine, the row starts with a
+  pinned Board tab. Board switches the view below the row from the tabs to the
+  board: `mods/change-board` shows the space's OpenSpec changes in the columns
+  idea, proposed, in progress and archived, side by side, and `mods/change-issue`
+  beside it shows the change whose card was clicked, kept in the shared state
+  `change-board.selected`. A click on a tab returns to the tabs, and so does
+  any other change of the shown tab within the space. A third panel button,
+  OpenSpec, beside Files and Changes, shows `mods/change-issue` with a change
+  picker in the right panel. The picker starts on the change the focused
+  terminal's `herdr.change` label names and follows that label, until the
+  person picks another change by hand; its pick is the shared state
+  `openspec-panel.selected`. change-issue lays a change out like a GitHub
+  issue in one column: the stage and task progress, the agents labelled with
+  the change, its artifacts, the proposal, the tasks as a checklist, and the
+  design and spec deltas. change-board and change-issue hold `board.js`; keep
+  the copies identical.
 - `mods/remote-links`: the layout's file viewer and link handler. A Ctrl-click
   on a file in any terminal, on this machine or another one, opens an image, a
   Markdown file or a text file in a dialog: the Markdown file with its relative

@@ -1,7 +1,7 @@
 // Herdr's shipped sheet-tabs mod, cloned with mod.clone from herdr-app 0.1.21.
 import { View, div, svg, image, PathBuilder, Background } from "gpui-kit";
 import { Button, h_flex, v_flex, ScrollHandle } from "gpui-base";
-import { spaces, panes, checking, run, openOverlay, closeOverlay, props, theme, window, shared, setShared, layout, settings } from "herdr";
+import { spaces, panes, checking, exec, run, openOverlay, closeOverlay, props, theme, window, shared, setShared, layout, settings } from "herdr";
 import { SIDEBAR, DEFAULT_SIDEBAR_WIDTH, expanded, findNode, railWidth, sidebarMode, sidebarWidthKey, resizeSidebar, rememberWidth, toggleSidebar, hideSidebar, showSidebar } from "./sidebar.js";
 
 
@@ -42,8 +42,12 @@ function mix(background, foreground, weight) {
 const PANELS = [
   { id: "files", label: "Files", icon: "mods/files/file.svg", width: 64 },
   { id: "changes", label: "Changes", icon: "mods/changes/changes.svg", width: 86 },
-  { id: "board", label: "Board", icon: "mods/wb-tabs/board.svg", width: 70 },
+  { id: "openspec", label: "OpenSpec", icon: "mods/wb-tabs/openspec.svg", width: 92 },
 ];
+
+// The pinned Board tab: its width with its label, in px, and the stack it switches.
+const BOARD_WIDTH = 82;
+const showView = child => run("layout.select", { stack: "view", child });
 
 function shownPanel(panel, body) {
   return panel && !panel.hidden ? body?.active ?? null : null;
@@ -71,6 +75,33 @@ export default class Tabs extends View {
     this.shown = [];
     this.widths = new Map();
     this.edges = { left: [], right: [] };
+    // Folder key (machine and folder) -> whether it holds `openspec/`; null while the check runs.
+    this.openspec = new Map();
+  }
+
+  // Whether the space's folder on its machine holds `openspec/`: one check per folder, cached
+  // for the copy's life. Null until the check answers.
+  hasOpenspec(space, cx) {
+    const key = `${space.machine ?? ""}\n${space.folder}`;
+    if (!this.openspec.has(key)) {
+      this.openspec.set(key, null);
+      if (!checking()) cx.spawn(async cx => {
+        let found = false;
+        try { found = (await exec("test", ["-d", "openspec"], { cwd: space.folder || undefined, on: space.machine })).code === 0; } catch {}
+        this.openspec.set(key, found);
+        cx.notify();
+      });
+    }
+    return this.openspec.get(key);
+  }
+
+  // The view stack shows the board until a tab is chosen in the same space, or the shown space
+  // turns out to have no `openspec/`. A switch to another space keeps the board.
+  syncView(space, selected, boardShown, spec) {
+    const tabChanged = space?.id === this.viewSpace && selected !== this.viewTab;
+    this.viewSpace = space?.id;
+    this.viewTab = selected;
+    if (boardShown && (tabChanged || spec === false || !space)) showView("tabs-view");
   }
 
   // The scroll position only settles after layout: look once things have moved.
@@ -248,8 +279,12 @@ export default class Tabs extends View {
       this.selectedIndex = active;
       if (active >= 0) this.scroll.scroll_to_item(active);
     }
-    // The welcome writes shared "workspace.panels" and offers only Files and Changes, so the Board is always enabled.
-    const enabled = [...new Set([...(shared("workspace.panels") ?? ["files", "changes"]), "board"])];
+    const boardShown = findNode(root, "view")?.active === "board-view";
+    const spec = space ? this.hasOpenspec(space, cx) : false;
+    this.syncView(space, selected, boardShown, spec);
+    const boardTab = spec === true || boardShown;
+    // The welcome writes shared "workspace.panels" and offers only Files and Changes, so OpenSpec is always enabled.
+    const enabled = [...new Set([...(shared("workspace.panels") ?? ["files", "changes"]), "openspec"])];
     const buttons = PANELS.filter(p => enabled.includes(p.id));
     const windows = w?.platform === "windows";
     const rowWidth = (this.rowWidth ?? Infinity) / settings().zoom;
@@ -259,7 +294,7 @@ export default class Tabs extends View {
     const left = Math.max(compact ? 4 : 11, lightsPadding);
     const right = compact ? 4 : 12;
     const captionWidth = w?.buttons && compact ? 3 * 20 + 2 * 4 : captions;
-    const tabRoom = rowWidth - left - right - restore - captionWidth - 28;
+    const tabRoom = rowWidth - left - right - restore - captionWidth - 28 - (boardTab ? BOARD_WIDTH : 0);
     // Keep room for the active tab before giving any of it to the panels.
     const panelWidths = buttons.reduce((sum, p) => sum + p.width, 0);
     const iconWidths = buttons.length * 32;
@@ -274,7 +309,7 @@ export default class Tabs extends View {
       .accessibility_label(label).tooltip(label).on_mouse_down("left", stop).on_click(action).child(icon);
     // A full-screen program that paints its own background (black, say) fills the sheet under the
     // active tab: the tab takes that color too, so it still reads as part of the sheet.
-    const onSheet = allPanes.filter(p => p.tab === selected);
+    const onSheet = boardShown ? [] : allPanes.filter(p => p.tab === selected);
     const sheetColor = (onSheet.find(p => p.zoomed) ?? (onSheet.length === 1 ? onSheet[0] : null))?.program_background ?? null;
     const sheetInk = sheetColor && inkOn(sheetColor);
     const closeInk = sheetColor && mix(sheetColor, sheetInk, 0.78);
@@ -282,12 +317,13 @@ export default class Tabs extends View {
     const item = (c, i) => {
       const lead = allPanes.find(p => p.tab === c.id && p.program?.agent) ?? allPanes.find(p => p.tab === c.id);
       const program = lead?.program;
+      const lit = c.active && !boardShown;
       const name = label(c, lead);
-      const programSheet = c.active && sheetColor;
-      const ink = c.active ? sheetInk ?? t.foreground : t.muted;
-      const squeeze = c.active && narrowTab;
+      const programSheet = lit && sheetColor;
+      const ink = lit ? sheetInk ?? t.foreground : t.muted;
+      const squeeze = lit && narrowTab;
       const tab = h_flex().id(`tab-${c.id}`).h(TAB_HEIGHT).px(squeeze ? 4 : 13).gap(squeeze ? 4 : 7).rounded_t(9).items_center().flex_none().text_size(12.5)
-        .when(c.active, el => el.bg(sheetColor ?? t.background).font_medium()
+        .when(lit, el => el.bg(sheetColor ?? t.background).font_medium()
           .when(Number.isFinite(tabWidth), tab => tab.max_w(Math.max(0, tabWidth - (compact ? 0 : 18))).tooltip(name)))
         .when(!programSheet, el => el.hover(s => s.bg(t.hover)))
         .text_color(ink)
@@ -295,20 +331,20 @@ export default class Tabs extends View {
         .on_mouse_up("left", () => {
           const from = this.pressed; this.pressed = null;
           if (from && from !== c.id && shown.some(tab => tab.id === from)) run("tab.move", { id: from, index: i + 1 });
-          else run("tab.select", { id: c.id });
+          else { run("tab.select", { id: c.id }); if (boardShown) showView("tabs-view"); }
         })
         .on_mouse_down("right", (_e, cx) => { cx.stop_propagation(); openOverlay({ mod: "menu", kind: "popup", width: 200, props: { tab: "tab", target: { id: c.id, space: space.id } } }); })
-        .when(Boolean(program?.icon), el => el.child(div().flex_none().opacity(c.active ? 1 : 0.6)
+        .when(Boolean(program?.icon), el => el.child(div().flex_none().opacity(lit ? 1 : 0.6)
           .child(program.tint ? svg(program.icon).size(14).text_color(ink) : image(program.icon).size(14))))
         .child(div().min_w(0).max_w(170).truncate().child(name))
         .when(!squeeze && Boolean(c.zoomed), el => el.child(svg("mods/pane/unzoom.svg").size(12).flex_none().text_color(t.accent)))
         .when(!squeeze && c.status === "working", el => el.child(svg("mods/workspace-chrome/spinner.svg").size(12).flex_none().text_color(t.working).spin(900)))
         .when(!squeeze && (c.status === "blocked" || c.status === "done"), el => el.child(div().size(6).rounded(3).bg(t[c.status])))
-        .when(c.active && !squeeze, el => el.child(div().id(`close-${c.id}`).flex_none().text_color(closeInk ?? t.dim).hover(s => s.text_color(ink))
+        .when(lit && !squeeze, el => el.child(div().id(`close-${c.id}`).flex_none().text_color(closeInk ?? t.dim).hover(s => s.text_color(ink))
           .accessibility_label("Close tab").tooltip("Close tab")
           .on_mouse_down("left", stop).on_click((_e, cx) => { cx.stop_propagation(); run("tab.close", { id: c.id }); }).child(svg("mods/pane/close.svg").size(12))));
       return h_flex().id(`tab-slot-${c.id}`).relative().h(TAB_HEIGHT).items_start().flex_none()
-        .when(c.active && !compact, el => el.px(9))
+        .when(lit && !compact, el => el.px(9))
         // A rename or status dot on this or an earlier tab can push the active one out.
         .on_size_change((size, cx) => {
           this.widths.set(c.id, size.width / settings().zoom);
@@ -316,8 +352,24 @@ export default class Tabs extends View {
           this.measure(cx);
         })
         .child(tab)
-        .when(c.active && !compact, el => el.child(foot("left").left(0)))
-        .when(c.active && !compact, el => el.child(foot("right").right(0)));
+        .when(lit && !compact, el => el.child(foot("left").left(0)))
+        .when(lit && !compact, el => el.child(foot("right").right(0)));
+    };
+    // Styled like a tab; it reads as the active one while the board view shows.
+    const boardItem = () => {
+      const ink = boardShown ? t.foreground : t.muted;
+      const tab = h_flex().id("tab-board").h(TAB_HEIGHT).px(13).gap(7).rounded_t(9).items_center().flex_none().text_size(12.5)
+        .when(boardShown, el => el.bg(t.background).font_medium())
+        .when(!boardShown, el => el.hover(s => s.bg(t.hover)))
+        .text_color(ink).accessibility_label("Board")
+        .on_mouse_down("left", stop).on_click(() => showView("board-view"))
+        .child(div().flex_none().opacity(boardShown ? 1 : 0.6).child(svg("mods/wb-tabs/board.svg").size(14).text_color(ink)))
+        .child("Board");
+      return h_flex().id("tab-slot-board").relative().h(TAB_HEIGHT).items_start().flex_none()
+        .when(boardShown && !compact, el => el.px(9))
+        .child(tab)
+        .when(boardShown && !compact, el => el.child(foot("left").left(0)))
+        .when(boardShown && !compact, el => el.child(foot("right").right(0)));
     };
     this.shown = shown;
     const ids = new Set(shown.map(tab => tab.id));
@@ -367,6 +419,7 @@ export default class Tabs extends View {
           .text_color(t.muted).hover(s => s.bg(t.hover).text_color(t.foreground)).focus(s => s.bg(t.selected))
           .accessibility_label("Show sidebar").tooltip("Show sidebar").on_mouse_down("left", stop)
           .on_click(toggleSidebar).child(svg("mods/workspace-chrome/sidebar.svg").size(15)))))
+      .when(boardTab, el => el.child(h_flex().h_full().items_end().flex_none().child(boardItem())))
       .when(hiddenLeft.length > 0, el => el.child(more("left", hiddenLeft)))
       .child(div().relative().flex_initial().min_w(0).h_full()
         .child(h_flex().id("tab-scroll").h_full().items_end().overflow_x_scroll().track_scroll(this.scroll)

@@ -318,107 +318,166 @@
               "children": []
             },
             {
-              "id": "sheet",
-              "type": "row",
-              "background": "background",
-              "corners": {
-                "radii": [
-                  11,
-                  11,
-                  11,
-                  11
-                ],
-                "outside": "chrome"
-              },
+              "id": "view",
+              "type": "stack",
+              "active": "tabs-view",
               "children": [
                 {
-                  "id": "main",
-                  "type": "block",
-                  "background": "border",
-                  "content": {
-                    "tab": "active",
-                    "pane": {
-                      "gap": 1,
-                      "background": "background",
-                      "border": {
-                        "width": 1,
-                        "color": "background"
-                      },
-                      "focus": {
-                        "width": 1,
-                        "color": "accent"
-                      },
-                      "focus_lone": false,
-                      "veil": 0.15,
-                      "lone": true,
-                      "header": {
-                        "content": {
-                          "mod": "sheet-pane"
-                        },
-                        "program_background": true,
-                        "height": 32
-                      }
-                    }
-                  }
-                },
-                {
-                  "id": "panel",
-                  "type": "column",
-                  "hidden": true,
-                  "size": {
-                    "px": 368
-                  },
-                  "min": 280,
-                  "max": 900,
+                  "id": "tabs-view",
+                  "type": "row",
                   "children": [
                     {
-                      "id": "panel-body",
-                      "type": "stack",
-                      "active": "files",
+                      "id": "sheet",
+                      "type": "row",
+                      "background": "background",
+                      "corners": {
+                        "radii": [
+                          11,
+                          11,
+                          11,
+                          11
+                        ],
+                        "outside": "chrome"
+                      },
                       "children": [
                         {
-                          "id": "files",
+                          "id": "main",
                           "type": "block",
+                          "background": "border",
                           "content": {
-                            "mod": "files",
-                            "props": {
-                              "bare": true
+                            "tab": "active",
+                            "pane": {
+                              "gap": 1,
+                              "background": "background",
+                              "border": {
+                                "width": 1,
+                                "color": "background"
+                              },
+                              "focus": {
+                                "width": 1,
+                                "color": "accent"
+                              },
+                              "focus_lone": false,
+                              "veil": 0.15,
+                              "lone": true,
+                              "header": {
+                                "content": {
+                                  "mod": "sheet-pane"
+                                },
+                                "program_background": true,
+                                "height": 32
+                              }
                             }
                           }
                         },
                         {
-                          "id": "changes",
-                          "type": "block",
-                          "content": {
-                            "mod": "changes",
-                            "props": {
-                              "bare": true
+                          "id": "panel",
+                          "type": "column",
+                          "hidden": true,
+                          "size": {
+                            "px": 368
+                          },
+                          "min": 280,
+                          "max": 900,
+                          "children": [
+                            {
+                              "id": "panel-body",
+                              "type": "stack",
+                              "active": "files",
+                              "children": [
+                                {
+                                  "id": "files",
+                                  "type": "block",
+                                  "content": {
+                                    "mod": "files",
+                                    "props": {
+                                      "bare": true
+                                    }
+                                  }
+                                },
+                                {
+                                  "id": "changes",
+                                  "type": "block",
+                                  "content": {
+                                    "mod": "changes",
+                                    "props": {
+                                      "bare": true
+                                    }
+                                  }
+                                },
+                                {
+                                  "id": "openspec",
+                                  "type": "block",
+                                  "content": {
+                                    "mod": "change-issue",
+                                    "props": {
+                                      "selection": "openspec-panel.selected",
+                                      "picker": true
+                                    }
+                                  }
+                                }
+                              ]
                             }
-                          }
-                        },
-                        {
-                          "id": "board",
-                          "type": "block",
-                          "content": {
-                            "mod": "change-board",
-                            "props": {
-                              "bare": true
-                            }
-                          }
+                          ],
+                          "padding": [
+                            1,
+                            0
+                          ]
                         }
-                      ]
+                      ],
+                      "divider": {
+                        "width": 1,
+                        "color": "border"
+                      }
                     }
-                  ],
-                  "padding": [
-                    1,
-                    0
+                  ]
+                },
+                {
+                  "id": "board-view",
+                  "type": "row",
+                  "background": "background",
+                  "corners": {
+                    "radii": [
+                      11,
+                      11,
+                      11,
+                      11
+                    ],
+                    "outside": "chrome"
+                  },
+                  "divider": {
+                    "width": 1,
+                    "color": "border"
+                  },
+                  "children": [
+                    {
+                      "id": "board",
+                      "type": "block",
+                      "size": {
+                        "weight": 1
+                      },
+                      "content": {
+                        "mod": "change-board"
+                      }
+                    },
+                    {
+                      "id": "board-detail",
+                      "type": "block",
+                      "size": {
+                        "px": 460
+                      },
+                      "min": 320,
+                      "max": 900,
+                      "content": {
+                        "mod": "change-issue",
+                        "props": {
+                          "selection": "change-board.selected"
+                        }
+                      }
+                    }
                   ]
                 }
-              ],
-              "divider": {
-                "width": 1,
-                "color": "border"
-              }
+              ]
             },
             {
               "id": "sheet-right-margin",
