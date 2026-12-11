@@ -3,15 +3,16 @@
 // colour at its left edge marks the projects the active session works in. A click shows the
 // project's board in the main area, a drag onto another row moves the project there, a
 // right-click opens its menu (start a session, edit, remove).
-// Projects live in shared `wb.projects` as `{ id, name, machine, folder, color, icon }`; the
+// Projects live in shared `wb.projects` (kept by projectstore.js) as `{ id, name, machine, folder, color, icon }`; the
 // colour is a theme key, so it follows the theme; the icon is the name of one of herdr's
 // shipped program icons, or null for the letter mark.
 import { div, svg } from "gpui-kit";
 import { h_flex, v_flex, Input, InputState, Popup } from "gpui-base";
 import { checking, closeOverlay, exec, layout, notify, openOverlay, props, run, setShared, shared, spaces, terminals, window } from "herdr";
-import { Lookups, PROJECTS, projects, shippedIcons } from "./lookups.js";
+import { Lookups, projects, shippedIcons } from "./lookups.js";
+import { changeProjects, followProjects } from "./projectstore.js";
 import {
-  ADOPT_SCRIPT, FOLDERS_SCRIPT, adoptedFolder, completeFolder, defaultName, filterIcons, matchFolders, moveItem, projectFrom,
+  ADOPT_SCRIPT, FOLDERS_SCRIPT, adoptedFolder, completeFolder, defaultName, filterIcons, matchFolders, projectFrom,
   sessionBookmark, splitPath,
 } from "./projects.js";
 import { DEFAULT_COLOR, PROJECT_BOARD, coreMachines, hostLabel, projectMark } from "./spaces.js";
@@ -31,7 +32,7 @@ export function openProjectDialog(project = null) {
 
 /** Removes a project. */
 export function removeProject(id) {
-  setShared(PROJECTS, projects().filter((p) => p.id !== id));
+  changeProjects({ remove: id });
   if (shared(PROJECT_BOARD)?.project === id) setShared(PROJECT_BOARD, null);
 }
 
@@ -58,10 +59,12 @@ const expandHome =(folder, home) => !folder || folder === "~" ? home || null
   : folder.startsWith("~/") && home ? `${home}${folder.slice(1)}` : folder;
 
 export class ProjectList {
-  constructor() {
+  // `follow`: this copy keeps the window's project list in step with its home (projectstore.js).
+  constructor(cx, follow) {
     this.lookups = new Lookups();
     this.pressed = null; // the project a left press started on, the one a drag moves
     this.over = null; // the project the drag is over
+    if (follow) followProjects(cx);
   }
 
   cancelDrag(cx) {
@@ -71,14 +74,12 @@ export class ProjectList {
   }
 
   // A press and release on the same row opens its board; on another row the pressed project
-  // moves to that row's place in `wb.projects`.
+  // moves to that row's place in the list.
   drop(p, cx) {
     const from = this.pressed, over = this.over;
     this.pressed = this.over = null;
-    if (from !== null && over === p.id && from !== p.id) {
-      const list = projects();
-      setShared(PROJECTS, moveItem(list, list.findIndex((x) => x.id === from), list.findIndex((x) => x.id === p.id)));
-    } else if (from === p.id) this.open(p, cx);
+    if (from !== null && over === p.id && from !== p.id) changeProjects({ move: from, to: p.id });
+    else if (from === p.id) this.open(p, cx);
     cx.notify();
   }
 
@@ -242,9 +243,7 @@ export class ProjectDialog {
   save() {
     const id = this.id ?? `p${Date.now().toString(36)}`;
     const project = projectFrom({ id, name: this.name.value(), machine: this.machine, folder: this.folder.value(), color: this.color, icon: this.icon });
-    const list = projects();
-    const at = list.findIndex((p) => p.id === id);
-    setShared(PROJECTS, at < 0 ? [...list, project] : list.map((p) => p.id === id ? project : p));
+    changeProjects({ put: project });
     this.close();
   }
 

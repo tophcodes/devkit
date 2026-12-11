@@ -30,7 +30,7 @@ export default class SheetSide extends View {
       this.spaces = new SpaceList(cx, persist);
       this.scroll = ScrollHandle.new();
     } else if (this.part === "projects") {
-      this.projects = new ProjectList();
+      this.projects = new ProjectList(cx, persist);
     } else if (this.part === "repo-picker") {
       this.repoPicker = new RepoPicker();
     } else if (this.part === "agents") {
@@ -154,8 +154,10 @@ export default class SheetSide extends View {
         if (e.pressed_button !== "left") this.projects.cancelDrag(cx);
       })
       .on_mouse_up("left", (_e, cx) => this.projects.cancelDrag(cx))
-      .child(this.heading(t, narrow ? "" : "Projects").mt(1).mx(narrow ? 0 : 8)
+      .child(this.heading(t, narrow ? "" : "Projects").id("wb-projects-heading").mt(1).mx(narrow ? 0 : 8)
         .when(narrow, el => el.justify_center().px(0))
+        .on_mouse_down("right", () => openOverlay({ mod: "wb-side", kind: "popup", width: 240, height: 200,
+          props: { menu: "projects-home" } }))
         .child(this.button(t, "wb-new-project", "plus", "New project", () => openProjectDialog())))
       .child(v_flex().id("wb-projects").flex_1().min_h(0).px(narrow ? 0 : 8).gap(narrow ? 2 : 0)
         .overflow_y_scrollbar().mode("hover").children(this.projects.rows(t, narrow, cx)));

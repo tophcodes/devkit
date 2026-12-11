@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { spawnSync } from "node:child_process";
 import {
-  FOLDERS_SCRIPT, ROOT_SCRIPT, adoptedFolder, basename, completeFolder, countTasks, defaultName, filterIcons, githubUrl, iconNames,
+  FOLDERS_SCRIPT, ROOT_SCRIPT, STORE_SCRIPT, adoptedFolder, applyChange, parseStore, selfName, storeText, toFile, toWindow, basename, completeFolder, countTasks, defaultName, filterIcons, githubUrl, iconNames,
   matchFolders, matchProjects, moveItem, normalize, parseRoot, projectFrom, repoKey, sessionBookmark, splitPath,
   sessionChange, sessionFolders, tildify, workingRepos,
 } from "./projects.js";
@@ -221,4 +221,57 @@ test("a session's repositories: matched projects first, in the projects' order, 
   assert.deepEqual(workingRepos(null, [{ root: "/h/infra", top: "/h/infra" }], [], () => null, "/h"),
     [{ project: null, machine: null, folder: "/h/infra", root: "/h/infra", label: "~/infra" }]);
   assert.deepEqual(workingRepos(null, [undefined], projects, (p) => roots[p.id], "/h"), []);
+});
+
+test("the store script reads, creates and replaces the file only from the content it was read with", (t) => {
+  const dir = realpathSync(mkdtempSync(join(tmpdir(), "wb-store-")));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const run = (...args) => spawnSync("/bin/sh", ["-c", STORE_SCRIPT, "sh", ...args], { encoding: "utf8", env: { ...process.env, HOME: dir } });
+  assert.deepEqual(parseStore(run("read").stdout), { found: false });
+  const first = storeText([{ id: "a", name: "A", machine: null, folder: "~/a", color: "ansi1", icon: null }]);
+  assert.equal(run("write", "absent", "", first).status, 0);
+  assert.equal(run("write", "absent", "", first).status, 3);
+  const read = parseStore(run("read").stdout);
+  assert.equal(read.text, first);
+  assert.deepEqual(read.projects.map((p) => p.id), ["a"]);
+  const second = storeText([]);
+  assert.equal(run("write", "present", "stale", second).status, 3);
+  assert.equal(run("write", "present", read.text, second).status, 0);
+  assert.deepEqual(parseStore(run("read").stdout).projects, []);
+});
+
+test("an unreadable store reports its text and no projects", () => {
+  assert.deepEqual(parseStore("present\n{not json"), { found: true, text: "{not json", projects: null });
+  assert.deepEqual(parseStore("present\n[]"), { found: true, text: "[]", projects: null });
+  assert.deepEqual(parseStore('present\n{"projects":[{"id":"a"},null,{"name":"x"}]}').projects, [{ id: "a", machine: null }]);
+});
+
+test("the home names this computer by its name in the home's machines, else by its host name", () => {
+  const ls = JSON.stringify({ machines: [
+    { name: "hausgold", host: "endurance" }, { name: "endurance", host: "endurance" }, { name: "box", host: "molybdenum" },
+  ] });
+  assert.equal(selfName(ls, "endurance.lan"), "endurance");
+  assert.equal(selfName(ls, "Molybdenum"), "box");
+  assert.equal(selfName(ls, "vasa"), "vasa");
+  assert.equal(selfName("not json", "vasa.local"), "vasa");
+});
+
+test("machines translate between the home's names and this window's", () => {
+  const file = [{ id: "h", machine: null }, { id: "f", machine: "fram" }, { id: "me", machine: "molybdenum" }];
+  const shown = toWindow(file, "endurance", "molybdenum");
+  assert.deepEqual(shown.map((p) => p.machine), ["endurance", "fram", null]);
+  assert.deepEqual(toFile(shown, "endurance", "molybdenum"), file);
+  assert.deepEqual(toWindow(file, null, null), file);
+  assert.deepEqual(toFile(file, null, null), file);
+});
+
+test("a change applies to the list as the store holds it now", () => {
+  const list = [{ id: "a", name: "A" }, { id: "b", name: "B" }, { id: "c", name: "C" }];
+  assert.deepEqual(applyChange(list, { put: { id: "b", name: "B2" } }).map((p) => p.name), ["A", "B2", "C"]);
+  assert.deepEqual(applyChange(list, { put: { id: "d", name: "D" } }).map((p) => p.id), ["a", "b", "c", "d"]);
+  assert.deepEqual(applyChange(list, { remove: "b" }).map((p) => p.id), ["a", "c"]);
+  assert.deepEqual(applyChange(list, { remove: "x" }), list);
+  assert.deepEqual(applyChange(list, { move: "a", to: "c" }).map((p) => p.id), ["b", "c", "a"]);
+  assert.deepEqual(applyChange(list, { move: "a", to: "gone" }), list);
+  assert.deepEqual(applyChange(list, null), list);
 });

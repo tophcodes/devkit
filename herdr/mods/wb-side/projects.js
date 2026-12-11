@@ -237,6 +237,84 @@ export function moveItem(list, from, to) {
   return out;
 }
 
+/** Reads and writes the shared project list, `~/.config/herdr-workbench/projects.json`, run as
+ *  `sh -c STORE_SCRIPT sh <args>` on the machine that holds it (the projects' home).
+ *  `read` prints "present" and the file, or "absent". `write <absent|present> <expected> <text>`
+ *  writes `text` through a temporary file and a rename, only while the file is still absent or
+ *  still holds `expected`; it exits 3 when it does not and 1 when it cannot write. Two writers
+ *  within the moment between that check and the rename can still overwrite each other. */
+export const STORE_SCRIPT = `f=$HOME/.config/herdr-workbench/projects.json
+case $1 in
+read) if [ -f "$f" ]; then printf 'present\\n'; cat "$f"; else printf 'absent\\n'; fi ;;
+write)
+  if [ "$2" = absent ]; then
+    if [ -e "$f" ]; then exit 3; fi
+  elif ! [ -f "$f" ] || ! printf '%s' "$3" | cmp -s - "$f"; then exit 3
+  fi
+  mkdir -p "\${f%/*}" || exit 1
+  t=$(mktemp "$f.XXXXXX") || exit 1
+  if printf '%s' "$4" > "$t" && mv -f "$t" "$f"; then exit 0; fi
+  rm -f "$t"; exit 1 ;;
+*) exit 2 ;;
+esac`;
+
+/** STORE_SCRIPT's `read` output: `{ found: false }` without a file, else `{ found: true, text,
+ *  projects }`, where `projects` is null when the text is no `{ "projects": [...] }`. Entries
+ *  without a string id are left out; a missing machine is the home (null). */
+export function parseStore(stdout) {
+  const out = String(stdout ?? "");
+  const cut = out.indexOf("\n");
+  if ((cut < 0 ? out : out.slice(0, cut)) !== "present") return { found: false };
+  const text = out.slice(cut + 1);
+  let data;
+  try { data = JSON.parse(text); } catch { return { found: true, text, projects: null }; }
+  if (!Array.isArray(data?.projects)) return { found: true, text, projects: null };
+  const projects = data.projects.filter((p) => p && typeof p.id === "string").map((p) => ({ ...p, machine: p.machine ?? null }));
+  return { found: true, text, projects };
+}
+
+/** The store file's text for a list of projects. */
+export const storeText = (projects) => `${JSON.stringify({ projects }, null, 2)}\n`;
+
+/** The name the projects' home gives this computer: the machine of that name in the home's
+ *  `hc machine ls --json` output, else the only one whose host is this computer, else this
+ *  computer's host name. `hostname` is `uname -n`'s answer; only its first label counts. */
+export function selfName(machinesJson, hostname) {
+  const host = String(hostname ?? "").trim().split(".")[0].toLowerCase();
+  let list = [];
+  try { list = JSON.parse(machinesJson).machines ?? []; } catch {}
+  if (!Array.isArray(list)) list = [];
+  const named = list.find((m) => String(m?.name ?? "").toLowerCase() === host);
+  if (named) return named.name;
+  const hosted = list.filter((m) => String(m?.host ?? "").split(".")[0].toLowerCase() === host);
+  return hosted.length === 1 ? hosted[0].name : host;
+}
+
+/** The store's projects as this window names their machines. The store names them as the home
+ *  sees them (null: the home itself); `home` is the home's name here (null: this computer),
+ *  `self` this computer's name at the home (null when the home is this computer). */
+export const toWindow = (list, home, self) => list.map((p) => ({
+  ...p, machine: p.machine === null ? home ?? null : self && p.machine === self ? null : p.machine,
+}));
+
+/** The window's projects as the store names their machines: toWindow's reverse. */
+export const toFile = (list, home, self) => list.map((p) => ({
+  ...p, machine: p.machine === null ? self ?? null : home && p.machine === home ? null : p.machine,
+}));
+
+/** A list with one change applied, by project id: `{ put: project }` replaces the project with
+ *  that id or appends it, `{ remove: id }` drops it, `{ move: id, to: id }` moves it to the
+ *  other's place. A change naming a project the list lacks leaves it as it is, as does null. */
+export function applyChange(list, change) {
+  if (change?.put) {
+    const at = list.findIndex((p) => p.id === change.put.id);
+    return at < 0 ? [...list, change.put] : list.map((p, i) => i === at ? change.put : p);
+  }
+  if (change?.remove !== undefined) return list.some((p) => p.id === change.remove) ? list.filter((p) => p.id !== change.remove) : list;
+  if (change?.move !== undefined) return moveItem(list, list.findIndex((p) => p.id === change.move), list.findIndex((p) => p.id === change.to));
+  return list;
+}
+
 /** A new session's placeholder bookmark: "s-" and the time in seconds, base 36 ("s-tbq0rk").
  *  The agent renames the bookmark later; the session folder keeps this name. */
 export const sessionBookmark = (now) => `s-${Math.floor(now / 1000).toString(36)}`;
