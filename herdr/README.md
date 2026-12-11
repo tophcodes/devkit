@@ -37,7 +37,12 @@ runs along the bottom. This folder mirrors the herdr-app home
   on its machine and opens a space running `claude` in the new workspace. A
   click on a session shows its tabs, a click on a project shows that
   project's board. `mods/wb-side/projects.js` holds the matching and
-  counting, tested by `projects.test.mjs`.
+  counting, tested by `projects.test.mjs`. A session's row also lists the
+  popup terminals `pt` (`packages/pt`) runs for it, the terminals labelled
+  with its id as `pt.space`, by their `pt.title`. The sidebar opens each one
+  once as a dialog over the work area when its session is shown; a click on
+  its line opens it again. `mods/wb-side/popups.js` holds the matching,
+  tested by `popups.test.mjs`.
 - `mods/wb-sidebar`: the sidebar's title row, host tree and new-space picker.
   The tree publishes the order `agent.next` and `agent.prev` follow: by host,
   space and tab, as it lists them. No other mod sets that order.

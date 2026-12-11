@@ -1,7 +1,8 @@
 // Herdr's shipped sheet-side mod, cloned with mod.clone from herdr-app 0.1.21.
 // Its spaces part lists the active sessions (spaces.js), its projects part the registered
 // projects (projectlist.js), its repo-picker part the right panel's project view picker
-// (repopicker.js); the project dialog opens as an overlay of this mod. The spaces part also
+// (repopicker.js); the project dialog and the bar over a pt popup (popupview.js) open as
+// overlays of this mod. The spaces part also
 // publishes the repositories each session works in (lookups.js `publish`).
 import { View, div, image } from "gpui-kit";
 import { h_flex, v_flex, ScrollHandle } from "gpui-base";
@@ -9,6 +10,7 @@ import { agents, checking, keys, layout, openOverlay, props, run, spaces, termin
 import { AgentList, groupedBySpace } from "./agents.js";
 import { SidebarMenu, formatShortcut, icon } from "./menus.js";
 import { SpaceList } from "./spaces.js";
+import { popupBar } from "./popupview.js";
 import { ProjectDialog, ProjectList, openProjectDialog } from "./projectlist.js";
 import { RepoMenu, RepoPicker } from "./repopicker.js";
 import { projects } from "./lookups.js";
@@ -21,6 +23,7 @@ export default class SheetSide extends View {
     if (options?.menu === "repos") { this.menu = new RepoMenu(options, cx); return; }
     if (options?.menu) { this.menu = new SidebarMenu(options, cx); return; }
     if (options?.dialog === "project") { this.dialog = new ProjectDialog(options, cx); return; }
+    if (options?.popupBar) { this.popupBar = options.popupBar; return; }
     this.part = options?.part ?? "spaces";
     const persist = !checking();
     if (this.part === "spaces") {
@@ -179,6 +182,7 @@ export default class SheetSide extends View {
     const t = theme();
     if (this.menu) return this.menu.render(t);
     if (this.dialog) return this.dialog.render(t, cx);
+    if (this.popupBar) return popupBar(t, this.popupBar);
     const root = layout();
     const node = findNode(root, SIDEBAR.id);
     const width = node?.size?.px ?? DEFAULT_SIDEBAR_WIDTH;

@@ -2,8 +2,9 @@
 // at full width, in one list across machines. Worktrees sit under their checkout. A row shows the
 // session's name and its agents' state; under it the registered projects it works in
 // (lookups.js), else its folder, the branch where unusual and the machine with its connection
-// state; under that its OpenSpec change's tasks as a segmented bar. Click to show the session's
-// tabs, right-click for its menu, drag to reorder.
+// state; under that its OpenSpec change's tasks as a segmented bar, then a line per running pt
+// popup (popups.js). Click to show the session's tabs, right-click for its menu, drag to reorder.
+// A popup opens over the work area once its session is shown; a click on its line opens it again.
 
 import { div, svg } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
@@ -11,6 +12,8 @@ import { spaces, machines, panes, agents, terminals, run, openOverlay, exec, hc,
 import { Lookups, projects } from "./lookups.js";
 import { tildify } from "./projects.js";
 import { findNode } from "./sidebar.js";
+import { popupsOf, popupsToOpen } from "./popups.js";
+import { showPopup } from "./popupview.js";
 
 /** Shared `{ on, folder, project }`: the project whose board the main area shows; null shows
  *  the shown space's board. change-board follows it. */
@@ -187,9 +190,37 @@ export class SpaceList {
     const now = Date.now();
     const sp = spaces(), ms = machines();
     for (const s of sp) if (!this.shown.has(s.id)) this.born[s.id] ??= now;
+    this.openPopups(sp);
     const due = this.due(now, sp, panes(), ms);
     if (due.size) this.refreshGit(due, cx);
     if (sp.some((s) => !this.shown.has(s.id)) || this.orderingDue(now, ms)) cx.notify();
+  }
+
+  // Opens the shown session's pt popups that have not been open yet. The opened ones are kept in
+  // localStorage, so a reload of the mod does not open them again; `also` adds popups opened by hand.
+  openPopups(sp, also = []) {
+    let opened;
+    try { opened = JSON.parse(localStorage.getItem("pt.opened") ?? "[]"); } catch {}
+    if (!Array.isArray(opened)) opened = [];
+    const { due, kept } = popupsToOpen(sp, terminals(), [...opened, ...also]);
+    for (const p of due) showPopup(p.address);
+    const next = [...kept, ...due.map((p) => p.address)];
+    if (next.length !== opened.length || next.some((a, i) => a !== opened[i])) this.save("pt.opened", next);
+  }
+
+  // A pt popup under its session: its title; a click shows the session and opens the popup.
+  popupLine(t, w, p, indent) {
+    return h_flex().id(`popup-${p.address}`).pl(indent).gap(6).items_center().text_size(11.5).text_color(t.muted)
+      .cursor_pointer().hover((s) => s.text_color(t.foreground)).tooltip(`Open ${p.title}`)
+      .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
+      .on_click((_e, cx) => {
+        cx.stop_propagation();
+        if (!w.active) showSession(w.id);
+        showPopup(p.address);
+        this.openPopups(spaces(), [p.address]);
+      })
+      .child(svg("mods/workspace-chrome/terminal.svg").size(12).flex_none())
+      .child(div().min_w(0).truncate().child(p.title));
   }
 
   // Places whose git could have changed: new ones (a new space, a cd), where a
@@ -604,6 +635,7 @@ export class SpaceList {
     const letters = lettersOn();
     const mine = this.lookups.sessionProjects(w, list, terms, cx);
     const progress = this.lookups.progress(w, terms, cx);
+    const popups = popupsOf(w, terms);
     // The lines under the name start where the name does.
     const indent = tree ? 44 : (letters ? 18 : 15) + 9;
     const where = mine.length
@@ -678,7 +710,8 @@ export class SpaceList {
           .when(Boolean(w.machine), (el) => el.child(this.hostChip(t, w.machine, host, w.id))),
       )
       .when(Boolean(host?.login) && this.loginAt === w.id, (el) => el.child(this.loginSteps(t, w.machine, host.login)))
-      .when(Boolean(progress?.total), (el) => el.child(taskBar(t, `space-tasks-${w.id}`, progress).pl(indent)));
+      .when(Boolean(progress?.total), (el) => el.child(taskBar(t, `space-tasks-${w.id}`, progress).pl(indent)))
+      .children(popups.map((p) => this.popupLine(t, w, p, indent)));
   }
 
   // A session's agents in one line: how many are in each state, most urgent first and in the
