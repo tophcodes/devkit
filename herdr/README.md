@@ -124,9 +124,23 @@ runs along the bottom. This folder mirrors the herdr-app home
   path to that handoff file and presses Escape and Alt-F12, which runs `:open`
   on it, because herdr-core cannot type ":". A click on a deleted file opens its
   diff in `mods/diff-view`. `helix.js` holds the starting, finding and
-  opening, tested by `helix.test.mjs`. It holds copies of
-  `vcs.js` from `mods/jj-history`, of `patch.js` from `mods/diff-view`, and of
-  `link.js`, `markdown.js` and `text.js` from
+  opening, tested by `helix.test.mjs`. A right click on a file opens a menu:
+  Open in helix, Open in default app, View diff, View diff in helix, Show in
+  folder, Copy path and Show on GitHub; on a folder: Show in folder and Copy
+  path. The two diff entries are greyed out for a file unchanged since the
+  session's base. View diff in helix writes the file's diff from the base
+  (diff-view's command) to a `.diff` file under `/tmp` on the repository's
+  machine and opens it in the helix pane. Show in folder is greyed out for a
+  repository on another machine. Show on GitHub opens the file at the newest
+  commit of the checkout that is on `origin` (jj: in
+  `::@ & ::remote_bookmarks(remote=exact:"origin")`, git: the fork point with
+  the upstream, else with `origin/HEAD`), named by a remote bookmark there,
+  else by its id; it is greyed out with the reason when the repository has no
+  GitHub remote or no such commit holds the file. `menu.js` holds the menu and
+  the lookup, tested by `menu.test.mjs`. It holds copies of
+  `vcs.js` from `mods/jj-history`, of `patch.js` from `mods/diff-view`, of
+  `system.js` from `mods/session-artifacts`, of `github.js` from
+  `mods/wb-side`, and of `link.js`, `markdown.js` and `text.js` from
   `mods/remote-links`; keep the copies identical.
 - `mods/diff-view`: a read-only unified diff in a dialog, from `jj diff --git`
   in a jj repository and `git diff` elsewhere.

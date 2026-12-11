@@ -16,6 +16,8 @@ const COPIES = {
   "board.js": ["change-board", "change-issue"],
   "repo-view.js": ["wb-side", "change-issue", "cockpit-files", "jj-history"],
   "patch.js": ["diff-view", "cockpit-files"],
+  "system.js": ["session-artifacts", "cockpit-files"],
+  "github.js": ["wb-side", "cockpit-files"],
 };
 
 const read = (mod, file) => readFileSync(new URL(`mods/${mod}/${file}`, import.meta.url));

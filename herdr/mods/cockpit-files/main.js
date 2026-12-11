@@ -8,14 +8,29 @@
 // the session's helix pane (helix.js): the first one splits a pane running hx off the session's
 // agent, later ones reuse it while hx runs there. A click on a deleted file opens `diff-view` from
 // the base to the working copy. Works on jj and git repositories.
+//
+// A right click opens the menu menu.js lays out, which this mod draws as a popup with props
+// `{ menu: true, ... }`. For a file: Open in helix, Open in default app (a file on another machine
+// through a copy link.js fetches into the cache), View diff (`diff-view`), View diff in helix (the
+// file's diff from the base, written as a `.diff` file on the repository's machine and opened in
+// the helix pane), Show in folder (this machine only), Copy path and Show on GitHub (the file at
+// the newest commit of the checkout that is on `origin`, greyed out while no pushed commit holds
+// it). For a folder: Show in folder and Copy path. system.js, github.js and patch.js are copies of
+// session-artifacts', wb-side's and diff-view's files.
 import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex, Scrollbar, v_virtual_list } from "gpui-base";
-import { agents, exec, focused, home, notify, openOverlay, panes, props, run, shared, spaces, terminals, theme, watchFolder } from "herdr";
+import { agents, checking, closeOverlay, exec, focused, home, notify, openOverlay, panes, props, run, shared, spaces, terminals, theme, watchFolder } from "herdr";
 import * as vcs from "./vcs.js";
-import { anchorPane, handoffArgs, helixOf, openKeysArgs, startArgv } from "./helix.js";
+import { anchorPane, diffPath, handoffArgs, helixOf, openKeysArgs, startArgv, writeDiffCommand } from "./helix.js";
+import { githubTarget, menuHeight, menuItems, parseRef, refArgs } from "./menu.js";
+import { REMOTE_SCRIPT, githubUrl } from "./github.js";
+import { openCommand, revealCommands } from "./system.js";
+import { command as diffCommand } from "./patch.js";
+import { localPath } from "./link.js";
 import { baseOf, flatten } from "./tree.js";
 import { REPO_VIEW, SESSION_REPOS, shownRepoOf } from "./repo-view.js";
 
+const MOD = "cockpit-files";
 const COLOR = { A: "ansi2", M: "ansi4", D: "ansi1", R: "ansi8" };
 const ROW = 26;
 // Remote repositories are read again this often (watchFolder covers this machine only), and
@@ -74,10 +89,66 @@ async function openInHelix(spaceId, machine, folder, file) {
   }
 }
 
+let mac = null;
+
+/** Whether this machine runs macOS. */
+async function onMac() {
+  if (mac === null) mac = (await exec("uname", ["-s"])).stdout.trim() === "Darwin";
+  return mac;
+}
+
+/** Runs `[command, ...args]` on this machine; throws when it exits non-zero. */
+async function runHere([command, ...args]) {
+  const r = await exec(command, args, { timeout: 10000 });
+  if (r.code !== 0) throw new Error(`${command}: ${r.stderr.trim() || `exit ${r.code}`}`);
+}
+
+/** Shows a file or folder of this machine in the file manager through the first command of
+ *  revealCommands that succeeds. */
+async function reveal(path) {
+  const commands = revealCommands(await onMac(), path);
+  for (const [i, command] of commands.entries()) {
+    try {
+      await runHere(command);
+      return;
+    } catch (e) {
+      if (i === commands.length - 1) throw e;
+    }
+  }
+}
+
+/** Opens diff-view on one file's changes from `base` to the working copy. */
+function openDiff(on, root, base, path) {
+  openOverlay({
+    mod: "diff-view", kind: "dialog", width: 0.85, height: 0.85,
+    props: { on, root, from: base, to: null, path, title: `${root.split("/").pop()}/${path}` },
+  });
+}
+
+/** Where Show on GitHub leads for a file: githubTarget's result for the repository's `origin`. */
+async function githubOf(on, root, path) {
+  const [remote, ref] = await Promise.all([
+    exec("sh", ["-c", REMOTE_SCRIPT, "sh", root], { on }),
+    exec("sh", refArgs(root, path), { on }),
+  ]);
+  return githubTarget(githubUrl(remote.stdout), ref.code === 0 ? parseRef(ref.stdout) : null, path);
+}
+
 export default class CockpitFiles extends View {
   init(given, cx) {
     // A block can start with empty init props; props() holds the layout's.
     const p = given && Object.keys(given).length ? given : props();
+    if (p?.menu) {
+      this.menu = p;
+      this.github = undefined;
+      if (!p.dir && !checking()) {
+        cx.spawn(async (cx) => {
+          this.github = await githubOf(p.on, p.root, p.path).catch((e) => ({ reason: String(e?.message ?? e) }));
+          cx.notify();
+        });
+      }
+      return;
+    }
     this.bare = p?.bare === true;
     this.key = null;
     this.reset(null);
@@ -162,14 +233,8 @@ export default class CockpitFiles extends View {
     const r = this.tree?.find((row) => row.path === path);
     if (!r) return;
     if (r.dir) return this.toggleFolder(path, cx);
-    const repo = this.repo, name = repo.root.split("/").pop();
-    if (r.kind === "D") {
-      openOverlay({
-        mod: "diff-view", kind: "dialog", width: 0.85, height: 0.85,
-        props: { on: repo.on, root: repo.root, from: this.base, to: null, path, title: `${name}/${path}` },
-      });
-      return;
-    }
+    const repo = this.repo;
+    if (r.kind === "D") return openDiff(repo.on, repo.root, this.base, path);
     const space = this.space;
     if (!space) return;
     cx.spawn(async () => {
@@ -179,6 +244,55 @@ export default class CockpitFiles extends View {
         notify({ title: "Open in helix", body: String(e?.message ?? e), level: "error" });
       }
     });
+  }
+
+  openMenu(path) {
+    const r = this.tree?.find((row) => row.path === path);
+    if (!r || !this.space || !this.repo) return;
+    const items = menuItems({ dir: r.dir, kind: r.kind, machine: this.repo.on, github: null });
+    openOverlay({
+      mod: MOD, kind: "popup", at: "pointer", width: 220, height: menuHeight(items),
+      props: { menu: true, space: this.space, on: this.repo.on, root: this.repo.root, base: this.base, path, dir: r.dir, kind: r.kind },
+    });
+  }
+
+  // Runs a menu entry. The popup stays until the entry is done: closing it first would cancel a
+  // remote copy.
+  async act(id, cx) {
+    const { space, on, root, base, path, overlay } = this.menu;
+    const file = path ? `${root}/${path}` : root;
+    try {
+      if (id === "open-helix") await openInHelix(space, on, root, file);
+      else if (id === "open-default") await runHere(openCommand(await onMac(), await localPath(on, file)));
+      else if (id === "diff") openDiff(on, root, base, path);
+      else if (id === "diff-helix") {
+        const stamp = Date.now();
+        const c = writeDiffCommand(space, path, stamp, diffCommand({ root, from: base, to: null, path }));
+        const r = await exec(c.cmd, c.args, { on, timeout: 60000 });
+        if (r.code !== 0) throw new Error((r.stderr || `exit ${r.code}`).trim().split("\n")[0]);
+        await openInHelix(space, on, root, diffPath(space, path, stamp));
+      } else if (id === "show") await reveal(file);
+      else if (id === "copy-path") {
+        cx.write_to_clipboard(file);
+        notify({ title: "Copied", body: file, level: "success", timeout: 2000 });
+      } else if (id === "github" && this.github?.url) await runHere(openCommand(await onMac(), this.github.url));
+    } catch (e) {
+      notify({ title: "Files", body: String(e?.message ?? e), level: "error" });
+    }
+    closeOverlay(overlay);
+  }
+
+  renderMenu(t) {
+    const { dir, kind, on } = this.menu;
+    const items = menuItems({ dir, kind, machine: on, github: this.github });
+    return v_flex().id("menu").size_full().p(6).gap(2).text_size(13).text_color(t.foreground)
+      .children(items.map((it, i) => {
+        if (it.separator) return div().id(`sep-${i}`).flex_none().mx(7).my(4).h(1).bg(t.border);
+        const el = div().id(it.id).h(30).flex_none().px(10).flex().items_center().rounded(6).child(it.label);
+        if (it.disabled) return el.text_color(t.dim).tooltip(it.tooltip);
+        return el.cursor_pointer().hover((s) => s.bg(t.hover))
+          .on_click((_e, cx) => cx.spawn(async (cx) => this.act(it.id, cx)));
+      }));
   }
 
   isIgnored(path, dir) {
@@ -209,6 +323,7 @@ export default class CockpitFiles extends View {
   }
 
   render(cx) {
+    if (this.menu) return this.renderMenu(theme());
     const agent = target();
     this.space = agent?.space ?? null;
     const key = agent ? `${agent.machine ?? ""}\n${agent.folder ?? ""}` : null;
@@ -238,7 +353,8 @@ export default class CockpitFiles extends View {
         .child(div().flex_1().min_h(0).relative()
           .child(v_virtual_list("tree", tree.length, ROW, (i) => tree[i].path,
             (range) => tree.slice(range.start, range.end).map((r) => this.treeRow(r, t)))
-            .size_full().on_item_click((path, cx) => this.clickRow(path, cx)))
+            .size_full().on_item_click((path, cx) => this.clickRow(path, cx))
+            .on_item_secondary_click((path) => this.openMenu(path)))
           .child(Scrollbar.vertical("tree").viewport_from_layout().absolute().inset_0()))
         .when(Boolean(status) || !tree.length, (el) => el.child(div().p(8).text_size(12).text_color(t.dim)
           .child(status ?? "Empty folder"))));
