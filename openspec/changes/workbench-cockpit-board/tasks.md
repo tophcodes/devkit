@@ -2,9 +2,11 @@
 
 ## 0. Prerequisites
 
-- [ ] 0.1 Bump herdr-app in nix-config's `herdr-desktop` package to 0.1.21 or later; verify `herdr-app --version` on endurance
-- [ ] 0.2 Upgrade herdr-app on vasa to the same version; verify `herdr-app --version` there
-- [ ] 0.3 Add `herdr/NOTICE` listing flockbook (MIT) and herdr-powertools (Apache-2.0); verify `prose-check herdr/NOTICE`
+- [x] 0.1 Bump herdr-app in nix-config's `herdr-desktop` package to 0.1.21 or later; verify `herdr-app --version` on endurance
+- [x] 0.2 Upgrade herdr-app on vasa to the same version; verify `herdr-app --version` there
+- [ ] 0.3 Add `herdr/NOTICE` listing flockbook (MIT) and herdr-powertools (Apache-2.0) with the files adapted from each; verify `prose-check herdr/NOTICE`
+- [ ] 0.4 Run the `*.test.mjs` files under `herdr/mods/` in `nix flake check`; verify `just check` fails when one test fails
+- [ ] 0.5 Keep the `jsconfig.json` and `*.d.ts` files that `herdr-app check` writes into mod folders out of the flake source, also in a jj workspace without `.git`; verify `just check` passes right after `herdr-app check`
 
 ## 1. Agent labels
 

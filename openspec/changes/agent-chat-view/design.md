@@ -26,8 +26,12 @@ the herdr-app home.
   and stdout. Rejected: rendering the transcript JSONL of a TUI session and typing input
   with `hc send`, because permission prompts and menus would stay terminal-only.
 - **Permission prompts answered by the host.** The session runs with
-  `--permission-prompts host`, so each prompt arrives as a stream event the view answers.
-  Rejected: `--permission-prompts none`, which denies every prompt.
+  `--permission-prompts host --permission-prompt-tool stdio`, so each prompt arrives as a
+  `control_request` of subtype `can_use_tool` and the view answers with a
+  `control_response`. With `--permission-prompts host` alone the session denies every
+  prompt itself. `--permission-prompt-tool stdio` is absent from `claude --help`; the
+  Agent SDK passes it, and the fixtures record the Claude Code version it was observed
+  with. Rejected: `--permission-prompts none`, which denies every prompt.
 - **The session runs inside a herdr-core terminal.** The terminal carries the
   process, its labels and its OSC 7501 state, so the agent lists show a chat session like
   any other agent. The view reads and writes the stream through that terminal's program.
