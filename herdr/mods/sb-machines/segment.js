@@ -5,7 +5,7 @@ import { div } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
 import { openOverlay } from "herdr";
 
-// The chip: at most 22 px high inside the bar's 28 px row, at the right end of its block, or at
+// The chip: at most 22 px high inside the bar's 36 px row, at the right end of its block, or at
 // the left end with `start`. Flat on the bar's chrome like the rail's buttons: a background only
 // under the pointer, and only when it has a popup to open (`onClick`).
 export function chip(t, id, children, onClick, start = false) {

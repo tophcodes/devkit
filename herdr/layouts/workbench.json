@@ -516,7 +516,7 @@
           "id": "status-bar",
           "type": "row",
           "size": {
-            "px": 28
+            "px": 36
           },
           "resizable": false,
           "children": [

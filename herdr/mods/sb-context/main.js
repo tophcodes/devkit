@@ -45,7 +45,7 @@ function contextHint(pct, b) {
   return b?.total != null && b.max ? `${left} · ${count(b.total)} of ${count(b.max)} tokens` : left;
 }
 
-// The bar's pill: at most 22 px high in the bar's 28 px row, at the right end of its block.
+// The bar's pill: at most 22 px high in the bar's 36 px row, at the right end of its block.
 const pillRoot = (id, pill) => h_flex().id(`${id}-root`).size_full().min_w(0).items_center().justify_end().px(2).child(pill);
 
 function pillFace(t) {

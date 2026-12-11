@@ -94,7 +94,7 @@ test("no tab row: the work column runs from a top margin to the status bar, the 
 test("the status bar is a slim chrome row: the session on the left, model, context and limits at the right end", () => {
   const bar = byId.get("status-bar");
   assert.equal(bar.type, "row");
-  assert.ok(bar.size.px <= 28, "at most 28 px high");
+  assert.ok(bar.size.px <= 36, "at most 36 px high");
   assert.equal(bar.background, undefined, "shows the window chrome");
   assert.equal(bar.border, undefined);
   const [session, ...segments] = bar.children;
