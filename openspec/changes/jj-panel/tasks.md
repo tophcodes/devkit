@@ -11,4 +11,4 @@
 - [ ] 2.2 Show the agent's work and the switch to the default revset; verify both against `jj log` in a muster workspace on fram
 - [ ] 2.3 Show bookmarks and `<name>@` markers on rows and open the diff popup on click; verify with two workspaces in one range
 - [ ] 2.4 Add the op log view; verify after a `jj rebase` in an agent's workspace
-- [ ] 2.5 Describe the tab in `herdr/README.md`; verify `prose-check herdr/README.md`
+- [x] 2.5 Describe the tab in `herdr/README.md`; verify `prose-check herdr/README.md`

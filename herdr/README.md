@@ -77,4 +77,20 @@ folders into the remote herdr-app home over SSH on every change, and the
 running window there reloads. The copies replace the links on that machine;
 `ln -sfh` restores them afterwards.
 
+The History tab of the cockpit column is the mod `mods/jj-history`. It shows
+the jj history of the focused agent's repository: the folder its terminal's
+`herdr.folder` label names, on the machine of the agent's space, so `@` is the
+agent's working copy. A switch at the top picks one of three views. Agent's
+work shows the commits from where `@` forked off the trunk up to `@`. jj log
+shows the revset `jj log` uses without arguments in that folder. Operations
+lists the operation log. A commit row carries the change ID, the first line of
+the description, the bookmarks and a `<name>@` marker for each workspace whose
+working copy the commit is; a click opens the commit's changes against its
+first parent in `diff-view`. The tab reads with `--ignore-working-copy`, so it
+never snapshots a working copy or adds an operation, and `@` shows as of jj's
+last snapshot. It reads only while it is on screen: a local repository again
+on every new operation, a remote one every 10 seconds. Each view shows at most
+500 entries. The mod holds copies of `vcs.js` and `lanes.js` from
+`mods/explorer`; keep them identical.
+
 After a change, run `herdr-app check` on each changed mod folder.
