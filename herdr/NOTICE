@@ -47,3 +47,22 @@ LICENSES/MIT-quick-actions.txt.
 - mods/agent-chat/metrics.js, estimate.js, mdblocks.js, composer.js and main.js
   are modified from its herdr-app mod's `metrics.js`, `estimate.js`,
   `mdblocks.js`, `composer.js` and `chat.js`.
+
+herdr-usage-limits (https://github.com/nozikov/herdr-usage-limits)
+Copyright (c) 2026 Anton Nozikov
+Licensed under the MIT License; the full text is in
+LICENSES/MIT-usage-limits.txt.
+
+- mods/sb-limits/time.js is modified from `lib/format.js` of its usage-limits
+  mod, mods/sb-limits/view.js from `lib/view.js`, and mods/sb-limits/ui.js from
+  `ui/kit.js`, `ui/bar.js`, `ui/card.js` and `ui/panel.js`.
+- The time.js tests in mods/sb-limits/view.test.mjs are modified from its
+  `test/format.test.js`.
+
+herdr-context-monitor (https://github.com/EMRahman/herdr-context-monitor)
+Copyright (c) 2026 Ehsan Rahman
+Licensed under the MIT License; the full text is in
+LICENSES/MIT-context-monitor.txt.
+
+- mods/sb-context/main.js is modified from its context-monitor mod's
+  `main.js`, and mods/sb-context/database.svg is that mod's icon.
