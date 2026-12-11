@@ -35,6 +35,7 @@
     "quick-actions"
     "file-finder"
     "agent-chat"
+    "wb-side"
   ];
 in {
   options.devkit.herdr.checkout = lib.mkOption {

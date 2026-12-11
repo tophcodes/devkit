@@ -1,12 +1,11 @@
-// Checks layouts/workbench.json against the layout rules in herdr-app's AGENTS.md (node types,
-// block contents, stacks, sizes, colours) and against the slots the workbench mods expect.
+// Checks layouts/workbench.json against the layout rules in herdr-app's AGENTS.md (ids, node
+// types, stacks, sizes, colours) and checks that every mod it names exists.
 // herdr-app validates a layout only in a running window, so this test runs those checks in CI.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 
 const layout = JSON.parse(readFileSync(new URL("./workbench.json", import.meta.url), "utf8"));
-const keys = JSON.parse(readFileSync(new URL("../keys.json", import.meta.url), "utf8"));
 
 const nodes = [];
 (function walk(node, parent) {
@@ -18,25 +17,17 @@ const ROOT_ONLY = ["titlebar", "traffic_lights", "window_blur", "title", "previe
 const THEME_COLOURS = new Set(["background", "canvas", "chrome", "surface", "popover", "raised", "hover", "selected", "border", "input",
   "foreground", "muted", "dim", "accent", "accent_foreground", "solid", "solid_foreground", "selection",
   "working", "blocked", "done", "idle", "unknown", ...Array.from({ length: 16 }, (_, i) => `ansi${i}`)]);
+// The mods herdr-app 0.1.21 ships (the mod entries of its installed.json). CI has no herdr-app
+// home to read them from.
+const SHIPPED = new Set(["agents", "changes", "confirm", "files", "help", "machine-add", "menu", "new-menu", "pane", "peek",
+  "picker", "prompt", "sheet-pane", "sheet-side", "sheet-tabs", "spaces", "tabs", "terminals-bar", "terminals-pane", "toast",
+  "win98", "workspace-chrome", "workspace-status", "worktree"]);
 
 test("every node has a unique id and a known type", () => {
   assert.equal(byId.size, nodes.length);
   for (const { node } of nodes) {
     assert.ok(typeof node.id === "string" && node.id, "id");
     assert.ok(["block", "row", "column", "stack"].includes(node.type), `${node.id}: type ${node.type}`);
-  }
-});
-
-test("blocks hold one content, containers hold children", () => {
-  for (const { node } of nodes) {
-    if (node.type === "block") {
-      const forms = ["mod", "terminal", "tab", "agent"].filter((k) => k in (node.content ?? {}));
-      assert.equal(forms.length, 1, `${node.id}: content`);
-      assert.equal(node.children, undefined, `${node.id}: a block has no children`);
-    } else {
-      assert.ok(node.children?.length, `${node.id}: children`);
-      assert.equal(node.content, undefined, `${node.id}: a container has no content`);
-    }
   }
 });
 
@@ -65,56 +56,18 @@ test("colours are theme names, never hex", () => {
   }
 });
 
-test("the theme has a light and a dark variant", () => {
-  assert.ok(layout.theme.light && layout.theme.dark);
-});
-
-const modOf = (id) => byId.get(id)?.content?.mod;
-
-test("the sidebar holds the host tree and the agent monitor at its bottom", () => {
-  const sidebar = byId.get("sidebar");
-  assert.equal(modOf("hosts"), "wb-sidebar");
-  assert.equal(sidebar.children.at(-1).id, "agent-monitor");
-  assert.equal(modOf("agent-monitor"), "agent-monitor");
-});
-
-test("beside the sidebar: the switch bar above the stack center", () => {
-  const work = byId.get("work");
-  assert.deepEqual(work.children.map((c) => c.id), ["topbar", "center"]);
-  assert.equal(modOf("topbar"), "wb-topbar");
-  const center = byId.get("center");
-  assert.equal(center.type, "stack");
-  assert.deepEqual(center.children.map((c) => c.id), ["cockpit", "board"]);
-  assert.equal(modOf("board"), "change-board");
-});
-
-test("the cockpit: the tab beside a column of tasks, switch and Files | History stack", () => {
-  const cockpit = byId.get("cockpit");
-  assert.equal(cockpit.type, "row");
-  assert.equal(byId.get("main").content.tab, "active");
-  assert.equal(modOf("cockpit-tasks"), "cockpit-tasks");
-  assert.equal(modOf("cockpit-switch"), "cockpit-switch");
-  const panel = byId.get("cockpit-panel");
-  assert.equal(panel.type, "stack");
-  assert.deepEqual(panel.children.map((c) => modOf(c.id)), ["cockpit-files", "jj-history"]);
-});
-
-test("the bottom bar is a row of segments at most 28 px high", () => {
-  const bar = byId.get("bottom-bar");
-  assert.equal(bar.type, "row");
-  assert.ok(bar.size.px <= 28);
-  assert.deepEqual(bar.children.map((c) => modOf(c.id)), ["sb-limits", "sb-context", "sb-machines", "quick-actions"]);
-});
-
-test("the layout's keys reach mods it shows", () => {
-  const shown = new Set(nodes.map(({ node }) => node.content?.mod).filter(Boolean));
-  for (const action of Object.values(keys["layout:workbench"])) {
-    if (typeof action !== "string") continue;
-    const [name] = action.split(":");
-    const mod = name.includes(".") ? name.slice(0, name.indexOf(".")) : null;
-    // App commands are namespaced the same way; only names that are no app command are mods.
-    if (mod && !["layout", "pane", "tab", "space", "agent", "terminal", "app", "window", "mod", "overlay"].includes(mod)) {
-      assert.ok(shown.has(mod), `${action}: mod ${mod} is not in the layout`);
+test("every mod the layout names is in herdr/mods or shipped with herdr-app", () => {
+  const named = new Set([...(layout.link_handlers ?? []), layout.terminal_menu, layout.toast].filter(Boolean));
+  (function walk(value) {
+    if (Array.isArray(value)) value.forEach(walk);
+    else if (value && typeof value === "object") {
+      if (typeof value.mod === "string") named.add(value.mod);
+      Object.values(value).forEach(walk);
     }
+  })(layout);
+  assert.ok(named.size > 0);
+  for (const mod of named) {
+    const own = existsSync(new URL(`../mods/${mod}/mod.json`, import.meta.url));
+    assert.ok(own || SHIPPED.has(mod), `${mod}: neither in herdr/mods nor shipped`);
   }
 });

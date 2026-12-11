@@ -14,7 +14,7 @@ herdr-sync target="vasa":
         herdr/./mods/cockpit-tasks herdr/./mods/cockpit-switch herdr/./mods/cockpit-files herdr/./mods/diff-view \
         herdr/./mods/jj-history herdr/./mods/change-board herdr/./mods/agent-monitor herdr/./mods/sb-limits \
         herdr/./mods/sb-context herdr/./mods/sb-machines herdr/./mods/quick-actions herdr/./mods/file-finder \
-        herdr/./mods/agent-chat \
+        herdr/./mods/agent-chat herdr/./mods/wb-side \
         herdr/./layouts/workbench.json {{ target }}:.config/herdr-app/
 
 # build every template and check this repository
