@@ -1,11 +1,23 @@
 # herdr workbench
 
-The workbench is a herdr-app layout for working with coding agents: a tab bar
-with an editor and an explorer per tab, pane headers, and the explorer sidebar
-that shows a tab's repository and its history since the session's first write.
-This folder mirrors the herdr-app home (`~/.config/herdr-app`):
+The workbench is a herdr-app layout for working with coding agents. The
+sidebar lists each host with its spaces, their tabs and the tabs' panes, and
+below them the running agents. Beside the sidebar, a bar with an Agent | Board
+switch sits above two views of the shown space: the cockpit, with the tab's
+agent and a column of its change's tasks, its files and its history, and the
+change board. A space whose folder holds `openspec/` opens on the board, any
+other on the cockpit; the switch and `ctrl-shift-a` set the view per space,
+kept in herdr-app's shared state `board.override`. A row of status segments
+runs along the bottom. This folder mirrors the herdr-app home
+(`~/.config/herdr-app`):
 
-- `layouts/workbench.json`: the layout.
+- `layouts/workbench.json`: the layout. `layouts/workbench.test.mjs` checks
+  it against herdr-app's layout rules and the slots the mods expect, because
+  herdr-app validates a layout only in a running window.
+- `mods/wb-sidebar`: the sidebar's title row, host tree and new-space picker.
+  `mods/wb-topbar`: the bar with the Agent | Board switch.
+  `mods/cockpit-tasks`, `mods/cockpit-switch`: the tasks block and the
+  Files | History switch of the cockpit column.
 - `mods/explorer`, `mods/workbench-tabs`, `mods/workbench-pane`: its mods.
   `editor.js` exists in all three, because a mod cannot import from another
   mod's folder. Keep the three copies identical.
@@ -20,7 +32,7 @@ This folder mirrors the herdr-app home (`~/.config/herdr-app`):
 - `keys.json`: the `layout:workbench` section, merged into the herdr-app
   `keys.json`. herdr-app and Toph edit that file, so it stays a real file.
 
-A machine links the layout file and the four mod folders into its herdr-app
+A machine links the layout file and the mod folders into its herdr-app
 home as symlinks to a devkit checkout, so an edit in the checkout reloads the
 running window. herdr-app writes `jsconfig.json` and `*.d.ts` into each mod
 folder; `.gitignore` keeps them out.
@@ -52,7 +64,7 @@ the same folders.
 
 herdr-app on macOS does not reload a mod when a file behind a linked folder
 changes. To work on the mods against such a machine, run
-`just herdr-sync <ssh-host>`: it copies the layout file and the four mod
+`just herdr-sync <ssh-host>`: it copies the layout file and the mod
 folders into the remote herdr-app home over SSH on every change, and the
 running window there reloads. The copies replace the links on that machine;
 `ln -sfh` restores them afterwards.

@@ -1,174 +1,316 @@
 {
   "id": "root",
-  "cloned_from": {
-    "name": "main",
-    "version": "0.1.10"
+  "type": "column",
+  "title": "Workbench",
+  "theme": {
+    "light": "paper",
+    "dark": "graphite"
   },
-  "type": "row",
-  "link_handlers": ["remote-links"],
-  "children": [
-    {
-      "id": "sidebar",
-      "type": "column",
-      "children": [
-        {
-          "id": "brand",
-          "type": "block",
-          "content": {
-            "mod": "workspace-chrome"
-          },
-          "size": {
-            "px": 46
-          },
-          "window_drag": true
-        },
-        {
-          "id": "sidebar-lists",
-          "type": "column",
-          "children": [
-            {
-              "id": "spaces",
-              "type": "block",
-              "content": {
-                "mod": "spaces"
-              },
-              "size": {
-                "weight": 1
-              },
-              "min": 90
-            },
-            {
-              "id": "agents",
-              "type": "block",
-              "content": {
-                "mod": "agents"
-              },
-              "size": {
-                "weight": 1
-              },
-              "min": 90
-            }
-          ]
-        },
-        {
-          "id": "sidebar-footer",
-          "type": "block",
-          "content": {
-            "mod": "workspace-chrome",
-            "props": {
-              "footer": true
-            }
-          },
-          "size": {
-            "px": 69
-          }
-        }
-      ],
-      "size": {
-        "px": 268
-      },
-      "min": 44,
-      "max": 480,
-      "background": "chrome",
-      "resizable": false
-    },
-    {
-      "id": "work",
-      "type": "column",
-      "children": [
-        {
-          "id": "tabs",
-          "type": "block",
-          "content": {
-            "mod": "workbench-tabs"
-          },
-          "size": {
-            "px": 42
-          },
-          "window_drag": true
-        },
-        {
-          "id": "work-body",
-          "type": "row",
-          "children": [
-            {
-              "id": "main",
-              "type": "block",
-              "content": {
-                "tab": "active",
-                "pane": {
-                  "header": {
-                    "content": {
-                      "mod": "workbench-pane"
-                    },
-                    "reveal": "always",
-                    "height": 30,
-                    "position": "top"
-                  },
-                  "background": "background",
-                  "border": {
-                    "width": 1,
-                    "color": "border"
-                  },
-                  "focus": {
-                    "width": 1,
-                    "color": "accent"
-                  },
-                  "radius": 10,
-                  "gap": 8,
-                  "lone": true
-                }
-              }
-            },
-            {
-              "id": "explorer-sidebar",
-              "type": "block",
-              "hidden": true,
-              "size": {
-                "px": 400
-              },
-              "min": 260,
-              "max": 900,
-              "radius": 10,
-              "background": "background",
-              "border": {
-                "width": 1,
-                "color": "border"
-              },
-              "content": {
-                "mod": "explorer"
-              }
-            }
-          ],
-          "padding": 8,
-          "gap": 8
-        },
-        {
-          "id": "status",
-          "type": "block",
-          "content": {
-            "mod": "workspace-status"
-          },
-          "size": {
-            "px": 28
-          }
-        }
-      ],
-      "resizable": false
-    }
-  ],
+  "ui_font": "Geist",
   "background": "canvas",
   "terminal_padding": [
     14,
     12
   ],
-  "divider": {
-    "width": 1,
-    "color": "border"
-  },
   "titlebar": "none",
   "traffic_lights": [
     12,
     16
+  ],
+  "link_handlers": [
+    "remote-links"
+  ],
+  "resizable": false,
+  "divider": {
+    "width": 1,
+    "color": "border"
+  },
+  "children": [
+    {
+      "id": "body",
+      "type": "row",
+      "divider": {
+        "width": 1,
+        "color": "border"
+      },
+      "children": [
+        {
+          "id": "sidebar",
+          "type": "column",
+          "size": {
+            "px": 268
+          },
+          "min": 44,
+          "max": 480,
+          "background": "chrome",
+          "divider": {
+            "width": 1,
+            "color": "border"
+          },
+          "children": [
+            {
+              "id": "sidebar-head",
+              "type": "block",
+              "size": {
+                "px": 44
+              },
+              "window_drag": true,
+              "content": {
+                "mod": "wb-sidebar",
+                "props": {
+                  "view": "head"
+                }
+              }
+            },
+            {
+              "id": "hosts",
+              "type": "block",
+              "size": {
+                "weight": 3
+              },
+              "min": 120,
+              "content": {
+                "mod": "wb-sidebar",
+                "props": {
+                  "view": "tree"
+                }
+              }
+            },
+            {
+              "id": "agent-monitor",
+              "type": "block",
+              "size": {
+                "weight": 2
+              },
+              "min": 120,
+              "content": {
+                "mod": "agent-monitor"
+              }
+            }
+          ]
+        },
+        {
+          "id": "work",
+          "type": "column",
+          "resizable": false,
+          "children": [
+            {
+              "id": "topbar",
+              "type": "block",
+              "size": {
+                "px": 44
+              },
+              "window_drag": true,
+              "content": {
+                "mod": "wb-topbar"
+              }
+            },
+            {
+              "id": "center",
+              "type": "stack",
+              "active": "cockpit",
+              "children": [
+                {
+                  "id": "cockpit",
+                  "type": "row",
+                  "gap": 8,
+                  "children": [
+                    {
+                      "id": "main",
+                      "type": "block",
+                      "content": {
+                        "tab": "active",
+                        "pane": {
+                          "header": {
+                            "content": {
+                              "mod": "workbench-pane"
+                            },
+                            "reveal": "always",
+                            "height": 30,
+                            "position": "top"
+                          },
+                          "background": "background",
+                          "border": {
+                            "width": 1,
+                            "color": "border"
+                          },
+                          "focus": {
+                            "width": 1,
+                            "color": "accent"
+                          },
+                          "radius": 10,
+                          "gap": 8,
+                          "lone": true
+                        }
+                      }
+                    },
+                    {
+                      "id": "cockpit-column",
+                      "type": "column",
+                      "size": {
+                        "px": 360
+                      },
+                      "min": 260,
+                      "max": 640,
+                      "gap": 8,
+                      "children": [
+                        {
+                          "id": "cockpit-tasks",
+                          "type": "block",
+                          "size": {
+                            "px": 220
+                          },
+                          "min": 80,
+                          "radius": 10,
+                          "background": "background",
+                          "border": {
+                            "width": 1,
+                            "color": "border"
+                          },
+                          "content": {
+                            "mod": "cockpit-tasks"
+                          }
+                        },
+                        {
+                          "id": "cockpit-panel-card",
+                          "type": "column",
+                          "radius": 10,
+                          "background": "background",
+                          "border": {
+                            "width": 1,
+                            "color": "border"
+                          },
+                          "resizable": false,
+                          "children": [
+                            {
+                              "id": "cockpit-switch",
+                              "type": "block",
+                              "size": {
+                                "px": 40
+                              },
+                              "content": {
+                                "mod": "cockpit-switch"
+                              }
+                            },
+                            {
+                              "id": "cockpit-panel",
+                              "type": "stack",
+                              "active": "cockpit-files",
+                              "children": [
+                                {
+                                  "id": "cockpit-files",
+                                  "type": "block",
+                                  "content": {
+                                    "mod": "cockpit-files"
+                                  }
+                                },
+                                {
+                                  "id": "jj-history",
+                                  "type": "block",
+                                  "content": {
+                                    "mod": "jj-history"
+                                  }
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "id": "explorer-sidebar",
+                      "type": "block",
+                      "hidden": true,
+                      "size": {
+                        "px": 400
+                      },
+                      "min": 260,
+                      "max": 900,
+                      "radius": 10,
+                      "background": "background",
+                      "border": {
+                        "width": 1,
+                        "color": "border"
+                      },
+                      "content": {
+                        "mod": "explorer"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "id": "board",
+                  "type": "block",
+                  "radius": 10,
+                  "background": "background",
+                  "border": {
+                    "width": 1,
+                    "color": "border"
+                  },
+                  "content": {
+                    "mod": "change-board"
+                  }
+                }
+              ],
+              "padding": 8
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "bottom-bar",
+      "type": "row",
+      "size": {
+        "px": 28
+      },
+      "background": "chrome",
+      "resizable": false,
+      "children": [
+        {
+          "id": "sb-limits",
+          "type": "block",
+          "size": {
+            "weight": 1
+          },
+          "content": {
+            "mod": "sb-limits"
+          }
+        },
+        {
+          "id": "sb-context",
+          "type": "block",
+          "size": {
+            "weight": 1
+          },
+          "content": {
+            "mod": "sb-context"
+          }
+        },
+        {
+          "id": "sb-machines",
+          "type": "block",
+          "size": {
+            "weight": 1
+          },
+          "content": {
+            "mod": "sb-machines"
+          }
+        },
+        {
+          "id": "quick-actions",
+          "type": "block",
+          "size": {
+            "weight": 1
+          },
+          "content": {
+            "mod": "quick-actions",
+            "props": {
+              "part": "status"
+            }
+          }
+        }
+      ]
+    }
   ]
 }

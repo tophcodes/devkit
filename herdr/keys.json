@@ -1,6 +1,6 @@
 {
   "layout:workbench": {
-    "ctrl-shift-o": "workbench-tabs.split-right",
-    "ctrl-shift-e": "workbench-tabs.split-down"
+    "ctrl-shift-a": "wb-topbar.toggle",
+    "ctrl-shift-y": "layout.toggle:explorer-sidebar"
   }
 }

@@ -2,8 +2,8 @@
 # repository) into the herdr-app home. Importing it makes the links. They point
 # at a devkit checkout outside the store, so an edit in the checkout reloads
 # the running window. keys.json stays a real file that herdr-app and the person
-# edit; activation merges the workbench's section into it, and the workbench's
-# keys win.
+# edit; activation replaces each section that herdr/keys.json holds with that
+# file's version and leaves the other sections alone.
 {
   config,
   lib,
@@ -12,7 +12,32 @@
 }: let
   cfg = config.devkit.herdr;
   home = ".config/herdr-app";
-  paths = ["layouts/workbench.json" "mods/explorer" "mods/workbench-tabs" "mods/workbench-pane" "mods/remote-links"];
+  paths =
+    ["layouts/workbench.json"]
+    ++ map (mod: "mods/${mod}") mods;
+  # Every mod the workbench uses, in its layout or as an overlay. A folder that does not exist yet
+  # makes a dangling link, and herdr-app shows its block as an error.
+  mods = [
+    "explorer"
+    "workbench-tabs"
+    "workbench-pane"
+    "remote-links"
+    "wb-sidebar"
+    "wb-topbar"
+    "cockpit-tasks"
+    "cockpit-switch"
+    "cockpit-files"
+    "diff-view"
+    "jj-history"
+    "change-board"
+    "agent-monitor"
+    "sb-limits"
+    "sb-context"
+    "sb-machines"
+    "quick-actions"
+    "file-finder"
+    "agent-chat"
+  ];
 in {
   options.devkit.herdr.checkout = lib.mkOption {
     type = lib.types.str;
@@ -37,7 +62,7 @@ in {
         $DRY_RUN_CMD printf '{}' >"$keys_file"
       fi
       $DRY_RUN_CMD ${pkgs.jq}/bin/jq --slurpfile section ${../herdr/keys.json} \
-        '. * $section[0]' "$keys_file" >"$keys_file.tmp"
+        '. + $section[0]' "$keys_file" >"$keys_file.tmp"
       $DRY_RUN_CMD mv "$keys_file.tmp" "$keys_file"
     '';
   };
