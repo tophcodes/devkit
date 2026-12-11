@@ -1,14 +1,16 @@
 ## Purpose
 
-Defines the labels the Claude Code hooks put on an agent's terminal, which the board, the
-monitor and the sidebar read to tell what each agent works on.
+Defines the labels the Claude Code hooks and `herdr-claim` put on an agent's terminal,
+which the workbench mods read to tell what each agent works on.
 
 ## ADDED Requirements
 
 ### Requirement: Change label
-When a session starts and after each write, the hooks SHALL set the label `herdr.change`
-to the name of the jj workspace or bookmark the session works in, if
-`openspec/changes/<name>/` exists in its repository, and SHALL remove the label otherwise.
+When a session starts and after each write, the hooks SHALL set the label `herdr.change` to
+the OpenSpec change the session works on and SHALL remove the label when there is none. In
+a jj repository at the session's `herdr.folder`, the change SHALL be the first of these
+names that has a folder in `openspec/changes/`: the local bookmarks on the nearest
+bookmarked commits at or below `@` that trunk does not contain, then the workspace name.
 
 #### Scenario: A workspace named after a change
 - **WHEN** a session starts in a jj workspace named `retire-nomad` and `openspec/changes/retire-nomad/` exists
@@ -19,19 +21,31 @@ to the name of the jj workspace or bookmark the session works in, if
 - **THEN** its terminal carries no `herdr.change` label
 
 ### Requirement: Touched label
-When a session without a change label writes a file under `openspec/changes/<name>/`,
-the hooks SHALL add `<name>` to the label `herdr.touched`. The sidebar SHALL show each
-touched change as a mark on the agent.
+When a session without a change label writes a file under `openspec/changes/<name>/`, the
+hooks SHALL add `<name>` to the label `herdr.touched`, newest first, separated by ":".
 
-#### Scenario: A rogue agent
+#### Scenario: An agent in the main checkout
 - **WHEN** an agent in the main checkout edits `openspec/changes/retire-nomad/tasks.md`
-- **THEN** the sidebar shows the agent with the mark `→ retire-nomad`
+- **THEN** its terminal carries `herdr.touched=retire-nomad`
 
 ### Requirement: Declared tasks
-An agent that starts work on a change SHALL be able to declare the task IDs it takes on.
-The declaration SHALL be kept as the label `herdr.tasks`, and progress SHALL be counted
-from those tasks' checkboxes in the change's `tasks.md`.
+`herdr-claim <change> <task-id>...` SHALL set the label `herdr.tasks` on the caller's
+terminal to `<change>:<id>,<id>,...`, and `herdr-claim --clear` SHALL remove it. A task id
+that is no checkbox line of the change's `tasks.md` SHALL make it fail with exit code 2 and
+set nothing.
 
-#### Scenario: Progress
-- **WHEN** an agent declared tasks 2.1, 2.2 and 2.3 and 2.1 is checked
-- **THEN** the monitor shows 1 of 3 for that agent
+#### Scenario: A claim
+- **WHEN** an agent runs `herdr-claim retire-nomad 2.1 2.2`
+- **THEN** its terminal carries `herdr.tasks=retire-nomad:2.1,2.2`
+
+#### Scenario: An unknown task
+- **WHEN** an agent runs `herdr-claim retire-nomad 9.9` and the change has no task 9.9
+- **THEN** it exits with 2 and the label stays as it was
+
+### Requirement: Transcript label
+At session start and on each prompt, the hooks SHALL set the label `claude.transcript` to
+the session's transcript file when it differs from the label.
+
+#### Scenario: A cleared session
+- **WHEN** the person runs `/clear` and sends a prompt
+- **THEN** `claude.transcript` names the new session's transcript file

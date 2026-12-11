@@ -20,7 +20,7 @@
 
 - [ ] 4.1 Show permission prompts as allow and deny controls and send the answer back; verify the agent counts as waiting for input in the agents list until answered
 - [ ] 4.2 Show images inline, fetching remote ones through `hc file read --on` into the shared cache; verify with a PNG written by a session on another machine
-- [ ] 4.3 Request `get_context_usage` after each turn and keep the answer in shared state `agent-chat.context.<terminal>`; verify the status bar context popup lists categories
+- [ ] 4.3 Request `get_context_usage` after each turn and keep the answer in shared state `agent-chat.context.<terminal>`; verify the shared state lists the categories after a turn in a live session
 
 ## 5. Documentation
 

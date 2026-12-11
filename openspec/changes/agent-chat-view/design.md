@@ -60,7 +60,7 @@ the herdr-app home.
   screens for prompts.
 - **Context breakdown on request.** The view sends Claude Code's `get_context_usage`
   control request after each turn and keeps the answer in shared state
-  `agent-chat.context.<terminal>` for the status bar (change `workbench-status-bar`).
+  `agent-chat.context.<terminal>`.
 
 ## Risks / Trade-offs
 
