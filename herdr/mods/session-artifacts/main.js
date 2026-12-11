@@ -12,17 +12,25 @@
 // file viewer of `mods/remote-links` (link.js, markdown.js and text.js are copies of that mod's
 // files), a loopback URL on another machine through the same viewer's URL rule, any other URL
 // in the browser of this machine. A right click opens the menu actions.js lays out: for a file
-// Open, Open in default app, Show in folder, Copy path, Copy file and Pin or Unpin; for a URL
-// Open in browser, Copy link and Pin or Unpin. For a file on another machine, Open in default app
-// and Copy file act on a copy that link.js fetches into the cache, as a Ctrl-click does, and Show
-// in folder is disabled. Copy path copies the path as the session sees it.
+// Open, Open in helix, Open in helix pane, Open in default app, Show in folder, Copy path, Copy
+// file and Pin or Unpin; for a URL Open in browser, Copy link and Pin or Unpin. For a file on
+// another machine, Open in default app and Copy file act on a copy that link.js fetches into the
+// cache, as a Ctrl-click does, and Show in folder is disabled. Copy path copies the path as the
+// session sees it.
+//
+// Open in helix opens the file in the helix tab of the agent's space, Open in helix pane in the
+// helix pane beside the agent, as a click in cockpit-files' tree does (helix.js and helixopen.js
+// are copies of that mod's files). hx runs on the session's machine, so a remote file opens there
+// in place. Both entries are greyed out unless the file is text, which KIND_SCRIPT checks on the
+// session's machine when the menu opens; a text or binary result is kept per file.
 //
 // With props `{ menu: true, ... }` the mod draws that menu as a popup.
 import { View, div, svg } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
-import { agents, checking, closeOverlay, exec, focused, layout, notify, openOverlay, props, setShared, shared, spaces, terminals, theme, window } from "herdr";
-import { menuItems } from "./actions.js";
-import { copyFileCommand, openCommand, revealCommands } from "./system.js";
+import { agents, checking, closeOverlay, exec, focused, layout, notify, openOverlay, panes, props, setShared, shared, spaces, terminals, theme, window } from "herdr";
+import { KIND_SCRIPT, menuHeight, menuItems, parseKind } from "./actions.js";
+import { copyFileCommand, dirOf, openCommand, revealCommands } from "./system.js";
+import { openInHelixPane, openInHelixTab } from "./helixopen.js";
 import { READ, absolute, ago, display, emptyList, entriesOf, merge, newestFirst, parseRead, pinKey, sessionOf, togglePin } from "./artifacts.js";
 import { handleLink, localPath } from "./link.js";
 
@@ -35,7 +43,8 @@ const ROW = 30;
 // tailnet name of the terminal's machine.
 const LOOPBACK = /^https?:\/\/(localhost|127\.0\.0\.1|0\.0\.0\.0|\[::1\])([:/]|$)/;
 
-/** The focused agent as `{ address, machine, transcript, status }`, or null without one. */
+/** The focused agent as `{ address, machine, space, folder, transcript, status }`, or null
+ *  without one. `folder` is the terminal's `herdr.folder` label, else its pane's folder. */
 function focusedAgent() {
   const address = focused()?.agent ?? agents().find((a) => a.focused)?.address ?? null;
   if (!address) return null;
@@ -43,7 +52,8 @@ function focusedAgent() {
   const term = terminals().find((t) => t.address === address);
   const machine = spaces().find((s) => s.id === agent?.space)?.machine
     ?? (address.includes("/") ? address.slice(0, address.lastIndexOf("/")) : null);
-  return { address, machine, transcript: term?.labels?.[TRANSCRIPT] || null, status: agent?.status ?? null };
+  const folder = term?.labels?.["herdr.folder"] || panes().find((p) => p.terminal === address)?.cwd || null;
+  return { address, machine, space: agent?.space ?? null, folder, transcript: term?.labels?.[TRANSCRIPT] || null, status: agent?.status ?? null };
 }
 
 /** Whether this mod's block is on screen: no ancestor hidden, each stack on the way showing it. */
@@ -108,6 +118,20 @@ async function open(target, src) {
   }
 }
 
+// What each file is for helix, by `<machine>\n<path>`: "text" or "binary". A missing file is
+// asked again next time, as it may appear.
+const kinds = new Map();
+
+/** parseKind's result for `path` on `machine` (null: this one), from KIND_SCRIPT run there. */
+async function kindOf(machine, path) {
+  const key = `${machine ?? ""}\n${path}`;
+  if (kinds.has(key)) return kinds.get(key);
+  const r = await exec("sh", ["-c", KIND_SCRIPT, "artifact-kind", path], { on: machine, timeout: 10000 });
+  const kind = r.code === 0 ? parseKind(r.stdout) : null;
+  if (kind === "text" || kind === "binary") kinds.set(key, kind);
+  return kind;
+}
+
 const pinsOf = (key) => {
   const list = shared(PINS)?.[key];
   return Array.isArray(list) ? list : [];
@@ -119,6 +143,13 @@ export default class Artifacts extends View {
     const p = given && Object.keys(given).length ? given : props();
     if (p?.menu) {
       this.menu = p;
+      this.kind = undefined;
+      if (!/^https?:\/\//.test(p.target) && !checking()) {
+        cx.spawn(async (cx) => {
+          this.kind = await kindOf(p.src.machine, absolute(p.target, p.src.home)).catch(() => null);
+          cx.notify();
+        });
+      }
       return;
     }
     this.key = undefined;
@@ -222,10 +253,14 @@ export default class Artifacts extends View {
         cx.notify();
       })
       .on_click((_e, cx) => cx.spawn(async () => open(entry.target, src)))
-      .on_mouse_down("right", () => openOverlay({
-        mod: MOD, kind: "popup", at: "pointer", width: 200, height: entry.kind === "url" ? 118 : 226,
-        props: { menu: true, target: entry.target, key: this.sessionKey(), src: { ...src } },
-      }))
+      .on_mouse_down("right", () => {
+        const agent = focusedAgent();
+        openOverlay({
+          mod: MOD, kind: "popup", at: "pointer", width: 200,
+          height: menuHeight(menuItems(entry.target, { pinned, machine: src.machine, kind: "text" })),
+          props: { menu: true, target: entry.target, key: this.sessionKey(), src: { ...src, space: agent?.space, folder: agent?.folder } },
+        });
+      })
       .child(svg(entry.kind === "url" ? `mods/${MOD}/globe.svg` : "mods/files/file.svg").size(14).flex_none().text_color(t.muted))
       .child(h_flex().flex_1().min_w(0).overflow_hidden()
         .when(Boolean(d.dir), (el) => el.child(div().flex_shrink_1().min_w(0).truncate().text_color(t.dim).child(d.dir)))
@@ -254,6 +289,8 @@ export default class Artifacts extends View {
     const path = absolute(target, src.home);
     try {
       if (id === "open") await open(target, src);
+      else if (id === "open-helix") await openInHelixTab(src.space, src.machine, src.folder ?? dirOf(path), path, cx);
+      else if (id === "open-helix-pane") await openInHelixPane(src.space, src.machine, src.folder ?? dirOf(path), path, cx);
       else if (id === "open-default") await run(openCommand(await onMac(), await localPath(src.machine, path)));
       else if (id === "show") await reveal(path);
       else if (id === "copy-path") {
@@ -271,7 +308,7 @@ export default class Artifacts extends View {
 
   renderMenu(t) {
     const { target, key, src } = this.menu;
-    const items = menuItems(target, { pinned: pinsOf(key).includes(target), machine: src.machine });
+    const items = menuItems(target, { pinned: pinsOf(key).includes(target), machine: src.machine, kind: this.kind });
     return v_flex().id("menu").size_full().p(6).gap(2).text_size(13).text_color(t.foreground)
       .children(items.map((it, i) => {
         if (it.separator) return div().id(`sep-${i}`).flex_none().mx(7).my(4).h(1).bg(t.border);

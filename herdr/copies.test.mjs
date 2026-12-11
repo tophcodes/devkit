@@ -18,7 +18,8 @@ const COPIES = {
   "patch.js": ["diff-view", "cockpit-files"],
   "system.js": ["session-artifacts", "cockpit-files"],
   "github.js": ["wb-side", "cockpit-files"],
-  "helix.js": ["cockpit-files", "wb-tabs"],
+  "helix.js": ["cockpit-files", "wb-tabs", "session-artifacts"],
+  "helixopen.js": ["cockpit-files", "session-artifacts"],
 };
 
 const read = (mod, file) => readFileSync(new URL(`mods/${mod}/${file}`, import.meta.url));

@@ -160,7 +160,10 @@ runs along the bottom. This folder mirrors the herdr-app home
   in `$HERDR_OPEN.close`. The tab's handoff file lies in a folder of its own
   under `/tmp`, so a window can watch it. A click on a deleted file opens its
   diff in `mods/diff-view`. `helix.js` holds the starting, finding, opening
-  and closing, tested by `helix.test.mjs`; `mods/wb-tabs` holds a copy of it.
+  and closing, tested by `helix.test.mjs`; `mods/wb-tabs` and
+  `mods/session-artifacts` hold copies of it. `helixopen.js` runs an open
+  against the window, one at a time per space, so a second click reuses the
+  hx the first one starts; `mods/session-artifacts` holds a copy of it.
   A right click on a file opens a menu: Open in helix (the tab), Open in helix
   pane, Open in default app, View diff, View diff in helix, Show in
   folder, Copy path and Show on GitHub; on a folder: Show in folder and Copy
@@ -216,9 +219,14 @@ runs along the bottom. This folder mirrors the herdr-app home
   the browser; a loopback URL from another machine goes through the viewer
   too. A pin on hover, or Pin in the right-click menu, also lists the entry
   in a Pinned group on top, kept per machine and Claude session id in the
-  shared state `session-artifacts.pins`. It holds copies of `link.js`,
-  `markdown.js` and `text.js` from `mods/remote-links`; keep the copies
-  identical.
+  shared state `session-artifacts.pins`. The right-click menu of a file
+  offers Open in helix and Open in helix pane, which open it in the agent
+  space's helix tab or pane as `mods/cockpit-files` does, on the session's
+  machine. They are greyed out for a file that does not exist or whose first
+  8 KiB hold a NUL byte, which the session's machine checks when the menu
+  opens. It holds copies of `link.js`, `markdown.js` and `text.js` from
+  `mods/remote-links`, and of `helix.js` and `helixopen.js` from
+  `mods/cockpit-files`; keep the copies identical.
 - `mods/context-facey`: the Context panel, the fifth panel button of the rail
   and the second of the session's. It shows what the focused agent's session
   has put into its context, as recorded in the session's history: an estimated
