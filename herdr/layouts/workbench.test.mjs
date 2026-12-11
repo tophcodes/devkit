@@ -91,7 +91,7 @@ test("no tab row: the work column runs from a top margin to the status bar, the 
   assert.deepEqual(byId.get("panel-body").children.map((c) => c.id), ["files", "changes", "openspec", "artifacts", "context"]);
 });
 
-test("the status bar is a slim chrome row: the session on the left, model, context and limits at the right end", () => {
+test("the status bar is a slim chrome row: the session on the left, context, limits and model at the right end", () => {
   const bar = byId.get("status-bar");
   assert.equal(bar.type, "row");
   assert.ok(bar.size.px <= 36, "at most 36 px high");
@@ -101,7 +101,7 @@ test("the status bar is a slim chrome row: the session on the left, model, conte
   assert.deepEqual(session.content, { mod: "sb-session" });
   assert.deepEqual(session.size, { weight: 1 });
   assert.deepEqual(segments.map((c) => c.content),
-    [{ mod: "sb-context", props: { part: "model" } }, { mod: "sb-context" }, { mod: "sb-limits" }]);
+    [{ mod: "sb-context" }, { mod: "sb-limits" }, { mod: "sb-context", props: { part: "model" } }]);
   // The segments draw their chips at the right end of a fixed-width block.
   assert.ok(segments.every((c) => c.type === "block" && "px" in c.size));
 });

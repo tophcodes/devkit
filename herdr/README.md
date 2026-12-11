@@ -98,13 +98,14 @@ runs along the bottom. This folder mirrors the herdr-app home
   machine's tailnet hostname.
 - `mods/sb-limits`, `mods/sb-context`, `mods/sb-machines`, `mods/sb-session`:
   the bottom bar's segments. Each draws a chip in the bar and opens its detail
-  as a popup. sb-limits shows the newest `claude.limits` label of any agent
+  as a popup above the bar, aligned to the chip. sb-limits shows the newest `claude.limits` label of any agent
   in the look of the usage-limits mod (herdr-usage-limits): usage bars with a
   pace tick, narrowed down to the percent alone where its block is too small.
   sb-context shows the focused agent's `claude.context` label as a pill of the
   context-monitor mod (herdr-context-monitor) and, in its popup, the chat
   view's breakdown from shared state `agent-chat.context.<terminal>`; with
-  `part: "model"` it shows that agent's `claude.model` label. sb-session shows the
+  `part: "model"` it shows that agent's `claude.model` label at the bar's right end,
+  without a popup. sb-session shows the
   shown space's name, the repositories of its muster session and its agent's
   folder; it runs `muster ls --json` on the space's machine when the shown
   space changes and every minute. sb-machines runs one script per machine

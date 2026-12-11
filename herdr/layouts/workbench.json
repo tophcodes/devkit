@@ -538,19 +538,6 @@
               }
             },
             {
-              "id": "status-model",
-              "type": "block",
-              "size": {
-                "px": 108
-              },
-              "content": {
-                "mod": "sb-context",
-                "props": {
-                  "part": "model"
-                }
-              }
-            },
-            {
               "id": "status-context",
               "type": "block",
               "size": {
@@ -568,6 +555,19 @@
               },
               "content": {
                 "mod": "sb-limits"
+              }
+            },
+            {
+              "id": "status-model",
+              "type": "block",
+              "size": {
+                "px": 68
+              },
+              "content": {
+                "mod": "sb-context",
+                "props": {
+                  "part": "model"
+                }
               }
             }
           ]

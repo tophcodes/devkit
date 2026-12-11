@@ -10,8 +10,7 @@
 // `terminal` set: the agent's row and, for a chat-view session, the tokens per category.
 //
 // With `part: "model"` it draws the focused agent's model instead, from its `claude.model`
-// label, hidden without one. Its popup, with `part`, `popup` and `terminal` set, shows the
-// model's name and id; a label without an id opens none.
+// label, hidden without one; it opens no popup.
 import { View, div, image, svg } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
 import { agents, focused, props, shared, terminals, theme } from "herdr";
@@ -61,7 +60,7 @@ export default class Context extends View {
   render() {
     const t = theme();
     const p = props() ?? {};
-    if (p.part === "model") return p.popup ? this.modelDetail(t, p.terminal) : this.model(t);
+    if (p.part === "model") return this.model(t);
     if (p.popup) return this.detail(t, p.terminal);
     const address = focusedAgent(focused(), agents());
     if (!address) return div().id("sb-context-root").size_0();
@@ -133,27 +132,17 @@ export default class Context extends View {
     ]);
   }
 
+  // The model as plain text at the right end of its block, the last thing in the bar: no popup,
+  // the full name and id in its tooltip. No right padding on the block: the text ends 8 px before
+  // its right edge, so the bar's last segment sits close to the window's edge.
   model(t) {
     const address = focusedAgent(focused(), agents());
     const m = address ? model(terminals(), address) : null;
     if (!m) return div().id("sb-model-root").size_0();
-    const face = pillFace(t)
-      .id("sb-model")
-      .px(8)
-      .text_size(12)
-      .font_medium()
-      .text_color(t.foreground)
-      .child(div().min_w(0).truncate().child(m.name));
-    if (!m.id) return pillRoot("sb-model", face);
-    return pillRoot("sb-model", opens(face.hover((s) => s.bg(t.selected)), "sb-model",
-      (anchor) => openPopup(NAME, { part: "model", terminal: address }, POPUP_W, 8 + ROW_H * 2, anchor)));
-  }
-
-  modelDetail(t, address) {
-    const m = model(terminals(), address);
-    const row = (id, label, value) => rowFace(id)
-      .child(div().w(56).flex_none().text_color(t.dim).child(label))
-      .child(div().flex_1().min_w(0).truncate().text_color(t.foreground).child(value ?? "—"));
-    return popupBody("sb-model-popup", [row("model-name", "Model", m?.name), row("model-id", "Id", m?.id)]);
+    return h_flex().id("sb-model-root").size_full().min_w(0).items_center().justify_end().pl(2)
+      .child(h_flex().id("sb-model").h(22).min_w(0).pl(4).pr(8).items_center()
+        .text_size(12).font_medium().text_color(t.foreground)
+        .tooltip(m.id ? `${m.name} · ${m.id}` : m.name)
+        .child(div().min_w(0).truncate().child(m.name)));
   }
 }
