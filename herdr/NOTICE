@@ -28,10 +28,12 @@ flockbook (https://github.com/minchenlee/flockbook)
 Copyright (c) 2026 Minchen Lee
 Licensed under the MIT License; the full text is in LICENSES/MIT.txt.
 
-- mods/wb-topbar/main.js is modified from the top bar of its herdr-app mod
-  (mods/flockbook/top.js).
 - The function `onScreen` in mods/jj-history/rows.js is adapted from `onPath`
   in the `state.js` of its herdr-app mod.
+- mods/agent-chat/blocks.js is a copy of its herdr-app mod's `blocks.js`.
+- mods/agent-chat/metrics.js, estimate.js, mdblocks.js, composer.js and main.js
+  are modified from its herdr-app mod's `metrics.js`, `estimate.js`,
+  `mdblocks.js`, `composer.js` and `chat.js`.
 
 Quick Actions (https://github.com/dougcunha/herdr-mods), as included in
 herdr-powertools
@@ -41,12 +43,6 @@ LICENSES/MIT-quick-actions.txt.
 
 - mods/quick-actions/*.js are modified from its quick-actions mod, and
   mods/quick-actions/*.svg are its icons.
-
-
-- mods/agent-chat/blocks.js is a copy of its herdr-app mod's `blocks.js`.
-- mods/agent-chat/metrics.js, estimate.js, mdblocks.js, composer.js and main.js
-  are modified from its herdr-app mod's `metrics.js`, `estimate.js`,
-  `mdblocks.js`, `composer.js` and `chat.js`.
 
 herdr-usage-limits (https://github.com/nozikov/herdr-usage-limits)
 Copyright (c) 2026 Anton Nozikov

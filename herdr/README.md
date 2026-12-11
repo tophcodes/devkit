@@ -1,15 +1,14 @@
 # herdr workbench
 
-The workbench is a herdr-app layout for working with coding agents. The
-sidebar lists each host with its spaces, their tabs and the tabs' panes, and
-below them the running agents. Beside the sidebar, a bar with an Agent | Board
-switch sits above two views of the shown space: the cockpit, with the tab's
-agent and a column of its change's tasks, its files and its history, and the
-change board. A space whose folder holds `openspec/` opens on the board, any
-other on the cockpit; the switch and `ctrl-shift-a` set the view per space,
-kept in herdr-app's shared state `board.override`. A row of status segments
-runs along the bottom. This folder mirrors the herdr-app home
-(`~/.config/herdr-app`):
+The workbench is a herdr-app layout for working with coding agents, a clone
+of herdr-app's shipped `main` layout. The sidebar lists the active sessions,
+one herdr space each, above the registered projects. Beside it, the session
+bar sits above the shown session's tabs, with a right panel the rail at the
+window's right edge opens; a click on a project shows that project's change
+board in their place. A row of status segments runs along the bottom. The
+OpenSpec specs `workbench`, `change-board`, `jj-panel`, `file-finder`,
+`file-viewer`, `status-bar` and `agent-labels` state the behaviour. This
+folder mirrors the herdr-app home (`~/.config/herdr-app`):
 
 - `layouts/workbench.json`: the layout. `layouts/workbench.test.mjs` checks
   it against herdr-app's layout rules and the slots the mods expect, because
@@ -55,17 +54,6 @@ runs along the bottom. This folder mirrors the herdr-app home
   once as a dialog over the work area when its session is shown; a click on
   its line opens it again. `mods/wb-side/popups.js` holds the matching,
   tested by `popups.test.mjs`.
-- `mods/wb-sidebar`: the sidebar's title row, host tree and new-space picker.
-  The tree publishes the order `agent.next` and `agent.prev` follow: by host,
-  space and tab, as it lists them. No other mod sets that order.
-  A space row's "+" offers Claude in a terminal or in the chat view
-  (`mods/agent-chat`), which opens as a tab of its own with a new session.
-  `mods/wb-topbar`: the bar with the Agent | Board switch.
-  `mods/cockpit-tasks`, `mods/cockpit-switch`: the tasks block and the
-  Files | History switch of the cockpit column.
-- `mods/workbench-pane`: the header of each pane in the cockpit, with the
-  program, its folder and the agent's state, and buttons that split, zoom and
-  close the pane.
 - `mods/wb-tabs` with `{ part: "tabs" }`: the session bar over the sheet, a
   segmented card for the shown session. Agent stands for the session's agent
   tab. After it, while the session's helix tab runs hx, a horizontally

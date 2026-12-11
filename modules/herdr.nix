@@ -18,17 +18,11 @@
   # Every mod the workbench uses, in its layout or as an overlay. A folder that does not exist yet
   # makes a dangling link, and herdr-app shows its block as an error.
   mods = [
-    "workbench-pane"
     "remote-links"
-    "wb-sidebar"
-    "wb-topbar"
-    "cockpit-tasks"
-    "cockpit-switch"
     "cockpit-files"
     "diff-view"
     "jj-history"
     "change-board"
-    "agent-monitor"
     "sb-limits"
     "sb-context"
     "sb-machines"

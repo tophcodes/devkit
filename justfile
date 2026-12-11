@@ -10,9 +10,8 @@ dev:
 herdr-sync target="vasa":
     watchexec -n -w herdr/mods -w herdr/layouts -- \
         rsync -aR --no-group --delete --exclude jsconfig.json --exclude '*.d.ts' \
-        herdr/./mods/workbench-pane herdr/./mods/remote-links herdr/./mods/wb-sidebar herdr/./mods/wb-topbar \
-        herdr/./mods/cockpit-tasks herdr/./mods/cockpit-switch herdr/./mods/cockpit-files herdr/./mods/diff-view \
-        herdr/./mods/jj-history herdr/./mods/change-board herdr/./mods/agent-monitor herdr/./mods/sb-limits \
+        herdr/./mods/remote-links herdr/./mods/cockpit-files herdr/./mods/diff-view \
+        herdr/./mods/jj-history herdr/./mods/change-board herdr/./mods/sb-limits \
         herdr/./mods/sb-context herdr/./mods/sb-machines herdr/./mods/sb-session herdr/./mods/quick-actions herdr/./mods/file-finder \
         herdr/./mods/agent-chat herdr/./mods/wb-side herdr/./mods/wb-tabs herdr/./mods/change-issue herdr/./mods/context-facey herdr/./mods/session-artifacts \
         herdr/./layouts/workbench.json {{ target }}:.config/herdr-app/

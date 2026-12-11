@@ -1,6 +1,5 @@
 {
   "layout:workbench": {
-    "ctrl-shift-a": "wb-topbar.toggle",
     "ctrl-shift-f": "mod.open:file-finder"
   }
 }
