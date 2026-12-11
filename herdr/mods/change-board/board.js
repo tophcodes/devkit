@@ -1,13 +1,21 @@
 // What the board shows, from the OpenSpec CLI's output and the agents' labels. Nothing here
 // touches the app, so it runs under `node` (board.test.mjs).
 
-/** The columns, left to right. */
-export const COLUMNS = [
-  { id: "idea", title: "Idea" },
-  { id: "proposed", title: "Proposed" },
-  { id: "progress", title: "In progress" },
-  { id: "archived", title: "Archived" },
+/** The sections, top to bottom. `folded` is whether a section starts folded. */
+export const SECTIONS = [
+  { id: "idea", title: "Idea", folded: false },
+  { id: "proposed", title: "Proposed", folded: false },
+  { id: "progress", title: "In progress", folded: false },
+  { id: "archived", title: "Archived", folded: true },
 ];
+
+/** Whether the section `id` is folded: the person's choice in `state` (the shared
+ *  `change-board.folded`, section id → boolean), else the section's default. */
+export function isFolded(state, id) {
+  const choice = state?.[id];
+  if (typeof choice === "boolean") return choice;
+  return SECTIONS.find((c) => c.id === id)?.folded ?? false;
+}
 
 const SEPARATOR = "\x1e";
 
@@ -72,7 +80,7 @@ export function labelledAgents(agents, terminals) {
  *  `agents` (those whose change label names it) and `ready` (in progress with every task
  *  done). */
 export function board(changes, agents) {
-  const out = Object.fromEntries(COLUMNS.map((c) => [c.id, []]));
+  const out = Object.fromEntries(SECTIONS.map((c) => [c.id, []]));
   for (const change of changes) {
     const on = change.archived ? [] : agents.filter((a) => a.change === change.name);
     const col = column(change, on.length);

@@ -4,7 +4,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { spawnSync } from "node:child_process";
-import { board, command, labelledAgents, parse, spaceFolder } from "./board.js";
+import { board, command, isFolded, labelledAgents, parse, spaceFolder } from "./board.js";
 
 const fixture = (name) => {
   const read = (kind) => readFileSync(new URL(`./fixtures/${name}.${kind}.json`, import.meta.url), "utf8");
@@ -104,4 +104,12 @@ test("the space's folder is its first terminal's", () => {
   assert.equal(spaceFolder(space, panes), "/first");
   assert.equal(spaceFolder(space, []), "/made");
   assert.equal(spaceFolder({ folder: "", tabs: [] }, []), null);
+});
+
+test("archived starts folded, the others open, and a stored choice wins", () => {
+  assert.deepEqual(["idea", "proposed", "progress", "archived"].map((id) => isFolded(null, id)), [false, false, false, true]);
+  const state = { archived: false, idea: true };
+  assert.equal(isFolded(state, "archived"), false);
+  assert.equal(isFolded(state, "idea"), true);
+  assert.equal(isFolded(state, "proposed"), false);
 });
