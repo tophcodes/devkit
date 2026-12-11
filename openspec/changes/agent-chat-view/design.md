@@ -36,6 +36,19 @@ the herdr-app home.
   process, its labels and its OSC 7501 state, so the agent lists show a chat session like
   any other agent. The view reads and writes the stream through that terminal's program.
   Rejected: a bare `exec` per message, which keeps no process between messages.
+- **A relay bridges the stream to files.** The terminal runs a POSIX shell relay that
+  starts the session with a named pipe as its stdin and appends its stdout to a file, both
+  in a folder of the session on its machine. The view writes a line with one `exec` that
+  appends to the pipe, and reads with an `exec` that prints the file from a byte offset
+  and waits up to ten seconds for new bytes. The relay holds the pipe open, so the session
+  never reads end-of-file between two messages. The same calls work on every machine
+  herdr-core reaches. A view that opens later reads the whole conversation from the file,
+  because `--replay-user-messages` writes the user's messages there too. The
+  `claude-herdr-status` hooks report the session's state and labels, because the relay is
+  the session's first ancestor whose stdin is the terminal. The relay reports `blocked`
+  itself when a `can_use_tool` request arrives, because that request fires no hook.
+  Rejected: `hc send`, which pastes text into a terminal that echoes it and limits a
+  line's length, and `hc read`, which returns the screen in place of the byte stream.
 - **Remote images through herdr-core.** The view copies a remote file into a cache folder
   under the herdr-app home with `hc file read --on <machine>` and shows it from there.
   The remote file opener of the workbench uses the same cache. Rejected: scp, which needs
