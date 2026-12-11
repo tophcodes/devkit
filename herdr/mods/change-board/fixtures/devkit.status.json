@@ -1,0 +1,26 @@
+{
+  "changes": [
+    {
+      "changeName": "muster-in-devkit",
+      "schemaName": "spec-driven",
+      "changeRoot": "/home/user/devkit/openspec/changes/muster-in-devkit",
+      "isComplete": true
+    },
+    {
+      "changeName": "quick-actions",
+      "schemaName": "spec-driven",
+      "changeRoot": "/home/user/devkit/openspec/changes/quick-actions",
+      "isComplete": false
+    },
+    {
+      "changeName": "workbench-cockpit-board",
+      "schemaName": "spec-driven",
+      "changeRoot": "/home/user/devkit/openspec/changes/workbench-cockpit-board",
+      "isComplete": true
+    }
+  ],
+  "root": {
+    "path": "/home/user/devkit",
+    "source": "nearest"
+  }
+}

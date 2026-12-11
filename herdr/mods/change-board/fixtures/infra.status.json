@@ -1,0 +1,26 @@
+{
+  "changes": [
+    {
+      "changeName": "drop-ha-config-mirror",
+      "schemaName": "spec-driven",
+      "changeRoot": "/home/user/infra/openspec/changes/drop-ha-config-mirror",
+      "isComplete": false
+    },
+    {
+      "changeName": "escape-probes",
+      "schemaName": "spec-driven",
+      "changeRoot": "/home/user/infra/openspec/changes/escape-probes",
+      "isComplete": false
+    },
+    {
+      "changeName": "windmill-workspace-split",
+      "schemaName": "spec-driven",
+      "changeRoot": "/home/user/infra/openspec/changes/windmill-workspace-split",
+      "isComplete": true
+    }
+  ],
+  "root": {
+    "path": "/home/user/infra",
+    "source": "nearest"
+  }
+}

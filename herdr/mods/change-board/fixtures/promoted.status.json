@@ -1,0 +1,20 @@
+{
+  "changes": [
+    {
+      "changeName": "board-idea",
+      "schemaName": "spec-driven",
+      "changeRoot": "/home/user/devkit/openspec/changes/board-idea",
+      "isComplete": false
+    },
+    {
+      "changeName": "quick-actions",
+      "schemaName": "spec-driven",
+      "changeRoot": "/home/user/devkit/openspec/changes/quick-actions",
+      "isComplete": false
+    }
+  ],
+  "root": {
+    "path": "/home/user/devkit",
+    "source": "nearest"
+  }
+}

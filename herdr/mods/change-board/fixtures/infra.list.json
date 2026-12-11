@@ -1,0 +1,48 @@
+{
+  "changes": [
+    {
+      "name": "2026-12-11-retire-nomad",
+      "completedTasks": 14,
+      "totalTasks": 14,
+      "lastModified": "2026-12-11T00:22:47.499Z",
+      "status": "complete",
+      "archived": true
+    },
+    {
+      "name": "escape-probes",
+      "completedTasks": 0,
+      "totalTasks": 4,
+      "lastModified": "2026-12-10T23:30:43.075Z",
+      "status": "in-progress",
+      "archived": false
+    },
+    {
+      "name": "drop-ha-config-mirror",
+      "completedTasks": 3,
+      "totalTasks": 3,
+      "lastModified": "2026-12-10T13:54:10.431Z",
+      "status": "complete",
+      "archived": false
+    },
+    {
+      "name": "2026-12-09-box-local-door",
+      "completedTasks": 8,
+      "totalTasks": 8,
+      "lastModified": "2026-12-09T13:59:28.239Z",
+      "status": "complete",
+      "archived": true
+    },
+    {
+      "name": "windmill-workspace-split",
+      "completedTasks": 0,
+      "totalTasks": 22,
+      "lastModified": "2026-11-26T13:41:15.082Z",
+      "status": "in-progress",
+      "archived": false
+    }
+  ],
+  "root": {
+    "path": "/home/user/infra",
+    "source": "nearest"
+  }
+}

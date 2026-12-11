@@ -1,0 +1,40 @@
+{
+  "changes": [
+    {
+      "name": "workbench-cockpit-board",
+      "completedTasks": 14,
+      "totalTasks": 24,
+      "lastModified": "2026-12-11T11:43:03.691Z",
+      "status": "in-progress",
+      "archived": false
+    },
+    {
+      "name": "muster-in-devkit",
+      "completedTasks": 4,
+      "totalTasks": 4,
+      "lastModified": "2026-12-11T11:43:03.690Z",
+      "status": "complete",
+      "archived": false
+    },
+    {
+      "name": "quick-actions",
+      "completedTasks": 0,
+      "totalTasks": 4,
+      "lastModified": "2026-12-11T11:43:03.690Z",
+      "status": "in-progress",
+      "archived": false
+    },
+    {
+      "name": "2026-12-11-claude-setup",
+      "completedTasks": 4,
+      "totalTasks": 4,
+      "lastModified": "2026-12-11T11:43:03.689Z",
+      "status": "complete",
+      "archived": true
+    }
+  ],
+  "root": {
+    "path": "/home/user/devkit",
+    "source": "nearest"
+  }
+}
