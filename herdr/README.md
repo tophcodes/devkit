@@ -57,6 +57,17 @@ runs along the bottom. This folder mirrors the herdr-app home
   changes and removes actions. The actions are kept in
   `data/quick-actions/actions.json` in the herdr-app home of the window's
   machine, which people may also edit by hand.
+- `mods/file-finder`: a popup that finds a file of the focused space's
+  repository by a fuzzy query and opens it in that file viewer.
+  `ctrl-shift-f` (`mod.open:file-finder`) opens and closes it. Up and Down
+  select a file, Enter opens it and Esc closes the popup. On an empty query
+  the files opened through it come first, kept per machine and repository
+  root in the shared state `file-finder.recent`. The space's machine lists
+  the files with `rg --files`. When a repository has more files than one
+  reply holds, every pause in typing asks that machine for the matching
+  files. `link.js` and `markdown.js` exist in `remote-links` and in
+  `file-finder`, which calls the viewer's `handleLink`. Keep both copies
+  identical.
 - `keys.json`: the `layout:workbench` section, merged into the herdr-app
   `keys.json`. herdr-app and Toph edit that file, so it stays a real file.
 

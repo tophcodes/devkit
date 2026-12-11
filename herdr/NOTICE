@@ -8,8 +8,8 @@ Copyright 2026 Stefano Ginella
 Licensed under the Apache License, Version 2.0; the full text is in
 LICENSES/Apache-2.0.txt.
 
-- mods/file-finder/match.js and mods/file-finder/list.js are modified from its
-  go-to-file mod.
+- mods/file-finder/match.js, list.js, recent.js and main.js are modified from
+  its go-to-file mod.
 - mods/explorer/lanes.js is a modified copy of the `lanes.js` of its git-panel
   mod; mods/jj-history/lanes.js is an identical copy of that file.
 - mods/diff-view/wrap.js and mods/diff-view/syntax.js are copies of the files
