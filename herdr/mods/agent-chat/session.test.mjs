@@ -4,7 +4,7 @@ import { spawn, spawnSync } from "node:child_process";
 import { mkdtempSync, rmSync, existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { READ, WRITE, runArgs, takeLines, utf8Length, userMessage, qualify, sessionKey, sessionDir } from "./session.js";
+import { READ, WRITE, DENIED, runArgs, takeLines, utf8Length, userMessage, promptAnswer, contextRequest, contextRequestId, qualify, sessionKey, sessionDir } from "./session.js";
 
 const relay = new URL("./relay.sh", import.meta.url).pathname;
 
@@ -73,4 +73,18 @@ test("writing before the relay made the pipe fails", () => {
   try {
     assert.equal(sh(WRITE, dir, "x").status, 3);
   } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+test("the answer to a permission prompt", () => {
+  assert.deepEqual(JSON.parse(promptAnswer("r1", "allow", { a: 1 })), {
+    type: "control_response",
+    response: { subtype: "success", request_id: "r1", response: { behavior: "allow", updatedInput: { a: 1 } } },
+  });
+  assert.deepEqual(JSON.parse(promptAnswer("r2", "deny")).response.response, { behavior: "deny", message: DENIED });
+});
+
+test("the context request", () => {
+  const id = contextRequestId();
+  assert.match(id, /^ctx-/);
+  assert.deepEqual(JSON.parse(contextRequest(id)), { type: "control_request", request_id: id, request: { subtype: "get_context_usage", detail: "summary" } });
 });

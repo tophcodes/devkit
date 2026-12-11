@@ -90,3 +90,21 @@ export function takeLines(text) {
 export function userMessage(text) {
   return JSON.stringify({ type: "user", message: { role: "user", content: text }, parent_tool_use_id: null, session_id: "" });
 }
+
+// What the session reads as the reason for a denied call; it ends up in the call's tool result.
+export const DENIED = "The person denied this in the chat view.";
+
+// The answer to the permission prompt `requestId`: "allow" runs the call with `input` unchanged.
+export function promptAnswer(requestId, behavior, input = {}) {
+  const response = behavior === "allow" ? { behavior, updatedInput: input } : { behavior: "deny", message: DENIED };
+  return JSON.stringify({ type: "control_response", response: { subtype: "success", request_id: requestId, response } });
+}
+
+// Context requests carry ids with this prefix; model.js knows their answers by it.
+export const CONTEXT_PREFIX = "ctx-";
+export const contextRequestId = () => `${CONTEXT_PREFIX}${Date.now()}`;
+
+// Asks the session for its context breakdown; the answer is a control_response with the same id.
+export function contextRequest(id) {
+  return JSON.stringify({ type: "control_request", request_id: id, request: { subtype: "get_context_usage", detail: "summary" } });
+}

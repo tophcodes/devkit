@@ -15,9 +15,9 @@
 // reads its stdout from a file there with a long-polling `exec` and writes its stdin through a pipe.
 import { View, div } from "gpui-kit";
 import { v_flex, h_flex, Scrollbar, v_virtual_list, VirtualListScrollHandle } from "gpui-base";
-import { theme, props, focused, spaces, terminals, checking, settings, exec, hc, run, appHome, readTextFile, nextCommand } from "herdr";
-import { emptyChat, applyLine, markSent, unmarkSent, toolSummary, toolDetail } from "./model.js";
-import { READ, WRITE, SESSION_LABEL, DIR_LABEL, runArgs, takeLines, userMessage, qualify, sessionKey, sessionDir } from "./session.js";
+import { theme, props, focused, spaces, terminals, checking, settings, exec, hc, run, appHome, readTextFile, nextCommand, setShared } from "herdr";
+import { emptyChat, applyLine, markSent, unmarkSent, toolSummary, toolDetail, openPrompts, answerPrompt } from "./model.js";
+import { READ, WRITE, SESSION_LABEL, DIR_LABEL, runArgs, takeLines, userMessage, promptAnswer, contextRequest, contextRequestId, qualify, sessionKey, sessionDir } from "./session.js";
 import { GUTTER, columnWidth, rowHeight } from "./estimate.js";
 import { ROW_PAD_Y, BUBBLE_PAD_X, BUBBLE_PAD_Y, bubbleWidth, bubbleTextWidth, CHIP_H, CHIP_PAD_Y, CHIP_GAP, OPEN_INDENT, STATUS_H, CARD_ROW_H } from "./metrics.js";
 import { markdownView } from "./mdblocks.js";
@@ -108,8 +108,15 @@ export default class AgentChat extends View {
       if (this.problem) { this.problem = null; cx.notify(); }
       const { lines, bytes } = takeLines(r.stdout);
       this.offset += bytes;
-      let changed = false;
-      for (const line of lines) changed = applyLine(this.chat, line) || changed;
+      let changed = false, turnEnded = false;
+      const context = this.chat.context;
+      for (const line of lines) {
+        changed = applyLine(this.chat, line) || changed;
+        turnEnded ||= line.startsWith('{"type":"result"');
+      }
+      // After each turn the view asks for the context breakdown; the answer arrives in a later read.
+      if (turnEnded && !this.chat.ended) this.write(contextRequest(contextRequestId()));
+      if (this.chat.context !== context && this.terminal) setShared(`agent-chat.context.${this.terminal}`, this.chat.context);
       // The terminal is gone without the relay's last line (killed): the session ended too.
       if (this.sessionTerminal()) this.seen = true;
       else if (!lines.length && this.seen) {
@@ -138,6 +145,38 @@ export default class AgentChat extends View {
     const ok = await this.write(userMessage(text));
     if (!ok) { unmarkSent(this.chat, text); cx.notify(); }
     return ok;
+  }
+
+  // Answers a permission prompt; the prompt opens again when the answer does not reach the session.
+  async answer(row, behavior, cx) {
+    if (!answerPrompt(this.chat, row.id, behavior)) return;
+    cx.notify();
+    if (await this.write(promptAnswer(row.id, behavior, row.input))) return;
+    row.answered = false;
+    delete row.answer;
+    row.rev++;
+    this.problem = "The answer did not reach the session.";
+    cx.notify();
+  }
+
+  // The oldest open permission prompt, as a card above the box with buttons to allow or deny.
+  promptCard(t) {
+    const open = openPrompts(this.chat);
+    const row = open[0];
+    if (!row) return null;
+    const button = (id, label, bg, fg, behavior) => div().id(id).h(28).px(14).flex_none().flex().items_center().justify_center()
+      .rounded(14).text_size(13).bg(bg).text_color(fg).cursor_pointer()
+      .on_click((_e, cx) => cx.spawn((cx) => this.answer(row, behavior, cx)))
+      .child(label);
+    return v_flex().id("prompt").w_full().px(16).pt(8).items_center()
+      .child(v_flex().w_full().max_w(800).gap(8).px(14).py(10).rounded(14).bg(t.surface).border(1).border_color(t.blocked)
+        .child(h_flex().gap(6).items_center().text_size(13).min_w(0)
+          .child(div().flex_none().font_semibold().child(`Allow ${row.tool}?`))
+          .child(div().min_w(0).truncate().text_color(t.muted).child(toolSummary(row, this.chat.cwd) || row.description)))
+        .child(h_flex().gap(8).items_center()
+          .child(button("allow", "Allow", t.accent, t.accent_foreground, "allow"))
+          .child(button("deny", "Deny", t.chrome, t.foreground, "deny"))
+          .when(open.length > 1, (el) => el.child(div().text_size(12).text_color(t.muted).child(`${open.length - 1} more waiting`)))));
   }
 
   // The rows the list shows.
@@ -180,7 +219,8 @@ export default class AgentChat extends View {
         return h_flex().w_full().h(CARD_ROW_H).items_center()
           .child(div().px(12).py(6).rounded(10).border(1).border_color(row.answered ? t.border : t.blocked)
             .text_size(12.5).text_color(row.answered ? t.muted : t.foreground).truncate()
-            .child(row.answered ? `Permission answered · ${row.tool}` : `Waiting for permission · ${row.tool} ${toolSummary(row, this.chat.cwd)}`));
+            .child(row.answer ? `${row.answer === "allow" ? "Allowed" : "Denied"} · ${row.tool}`
+              : row.answered ? `Permission answered · ${row.tool}` : `Waiting for permission · ${row.tool} ${toolSummary(row, this.chat.cwd)}`));
       case "working":
         return h_flex().w_full().h(STATUS_H).gap(8).items_center().text_size(12.5).text_color(t.muted)
           .child(div().text_color(t.working).frames(SPINNER, 90)).child("Working");
@@ -244,6 +284,7 @@ export default class AgentChat extends View {
       .child(main)
       .when(Boolean(this.problem) && this.chat.rows.length > 0, (el) => el.child(
         div().w_full().px(16).text_size(12).text_color(t.blocked).child(this.problem)))
+      .when(!fixture && openPrompts(this.chat).length > 0, (el) => el.child(this.promptCard(t)))
       .child(this.composer.render(t, { disabled: fixture || !this.dir || this.chat.ended }));
   }
 }

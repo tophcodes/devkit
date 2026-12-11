@@ -1,12 +1,14 @@
 // The conversation of one headless Claude Code session, built from the stream-json events it
 // writes to stdout (fixtures/README.md). Pure (no gpui): the node tests feed it the fixtures.
+import { CONTEXT_PREFIX } from "./session.js";
 //
 // A chat holds `rows` in the order the session emits them:
 // - { k: "user", text, pending? }: a user message. The session echoes each message it reads
 //   (--replay-user-messages); until then the message is pending.
 // - { k: "assistant", text, streaming }: one text block of an answer. Partial events grow it.
 // - { k: "tool", name, input, partial, result, done, error }: one tool call and its result.
-// - { k: "perm", tool, input, description, toolUseId, answered }: a permission prompt.
+// - { k: "perm", tool, input, description, toolUseId, answered, answer? }: a permission prompt.
+//   `answer` ("allow" or "deny") is set when this view answered it.
 // - { k: "status", text }: a line of state, such as a failed turn or the session's end.
 // Every row has a stable `id` and a `rev` that grows with each change, for height caches.
 
@@ -23,7 +25,25 @@ export function emptyChat() {
     model: null,
     cwd: null,
     sessionId: null,
+    // The last answer to a context request, without its `gridRows`: the TUI's drawing of the
+    // breakdown, larger than the rest of the answer by a factor of twenty.
+    context: null,
   };
+}
+
+// The permission prompts that wait for an answer, oldest first.
+export function openPrompts(chat) {
+  return chat.ended ? [] : chat.rows.filter((r) => r.k === "perm" && !r.answered);
+}
+
+// Marks a prompt answered by this view; the session's tool result confirms it later.
+export function answerPrompt(chat, id, answer) {
+  const row = chat.byId.get(id);
+  if (row?.k !== "perm" || row.answered) return false;
+  row.answered = true;
+  row.answer = answer;
+  touch(row);
+  return true;
 }
 
 function add(chat, row) {
@@ -194,6 +214,13 @@ export function applyEvent(chat, ev) {
       if (r.subtype !== "can_use_tool" || chat.byId.has(ev.request_id)) return false;
       add(chat, { id: ev.request_id, k: "perm", tool: r.display_name ?? r.tool_name, input: r.input ?? {}, description: r.description ?? "", toolUseId: r.tool_use_id, answered: false });
       return true;
+    }
+    case "control_response": {
+      const r = ev.response ?? {};
+      if (r.subtype !== "success" || !String(r.request_id).startsWith(CONTEXT_PREFIX) || !r.response) return false;
+      const { gridRows: _drawing, ...context } = r.response;
+      chat.context = context;
+      return false;
     }
     case "result": {
       chat.busy = chat.rows.some((r) => r.pending);

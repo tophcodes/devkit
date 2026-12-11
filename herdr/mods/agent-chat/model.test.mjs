@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { emptyChat, applyEvent, applyLine, markSent, unmarkSent, toolSummary, toolDetail } from "./model.js";
+import { emptyChat, applyEvent, applyLine, markSent, unmarkSent, toolSummary, toolDetail, answerPrompt, openPrompts } from "./model.js";
 import { rowHeight } from "./estimate.js";
 
 const fixture = (name) => readFileSync(new URL(`./fixtures/${name}`, import.meta.url), "utf8").split("\n").filter(Boolean);
@@ -166,4 +166,35 @@ test("rows get heights, an open tool row a taller one", () => {
   const tool = chat.rows[1];
   for (const r of chat.rows) assert.ok(rowHeight(r, 600) > 0);
   assert.ok(rowHeight(tool, 600, true) > rowHeight(tool, 600, false));
+});
+
+test("permission: an answer closes the prompt before the tool result", () => {
+  let answered = null;
+  play("permission", (chat) => {
+    const p = chat.rows.find((r) => r.k === "perm");
+    if (!p || answered) return;
+    assert.deepEqual(openPrompts(chat), [p]);
+    answerPrompt(chat, p.id, "deny");
+    answered = p;
+    assert.equal(p.answered, true);
+    assert.equal(p.answer, "deny");
+    assert.deepEqual(openPrompts(chat), []);
+  });
+  assert.ok(answered);
+});
+
+test("permission: a prompt of an ended session is not open", () => {
+  const chat = emptyChat();
+  applyEvent(chat, { type: "control_request", request_id: "r1", request: { subtype: "can_use_tool", tool_name: "Bash", input: {} } });
+  assert.equal(openPrompts(chat).length, 1);
+  applyLine(chat, '{"type":"agent_chat_exit"}');
+  assert.deepEqual(openPrompts(chat), []);
+});
+
+test("context: the answer to the context request, without its grid", () => {
+  const chat = play("context");
+  assert.ok(Array.isArray(chat.context.categories) && chat.context.categories.length > 0);
+  assert.equal(chat.context.categories[0].name, "System prompt");
+  assert.equal(chat.context.gridRows, undefined);
+  assert.equal(typeof chat.context.totalTokens, "number");
 });
