@@ -8,7 +8,7 @@
 ## 2. Session in a terminal
 
 - [x] 2.1 Start the headless session in a herdr-core terminal on the space's machine, in the space's folder; verify with `hc ls` that it runs there
-- [ ] 2.2 Report the session's state as OSC 7501 and its repository labels, as `claude-herdr-status` does for a TUI session; verify the agents list shows the session with its state
+- [x] 2.2 Report the session's state as OSC 7501 and its repository labels, as `claude-herdr-status` does for a TUI session; verify the agents list shows the session with its state
 
 ## 3. Conversation view
 
@@ -24,7 +24,7 @@
 
 ## 5. Documentation
 
-- [ ] 5.1 Describe the chat view and its keys in `herdr/README.md`; verify `prose-check herdr/README.md` passes
+- [x] 5.1 Describe the chat view and its keys in `herdr/README.md`; verify `prose-check herdr/README.md` passes
 
 ## Workflow follow-up
 

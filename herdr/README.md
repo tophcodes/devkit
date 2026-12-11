@@ -238,6 +238,31 @@ folder mirrors the herdr-app home (`~/.config/herdr-app`):
   CLI histories, and modules.nixos.herdr installs it. `target.js` (which
   session and machine), `session-controller.js` (requests and replay) and
   `model.js` (categories and totals) hold the logic its tests cover.
+- `mods/agent-chat`: a Claude Code session as a conversation, one session per
+  tab, opened as a tab of its own with
+  `herdr-app do tab.new --mod agent-chat --name chat`. The view starts
+  `claude -p` with stream-json input and output in a herdr-core terminal of
+  the tab, on the space's machine and in the space's folder. `relay.sh` runs
+  in that terminal: it feeds the session's stdin from a named pipe and appends
+  its stdout to `out.jsonl`, both in `~/.cache/agent-chat/<tab>/` on that
+  machine. The view writes a line with one `exec` and reads the file with an
+  `exec` that waits up to ten seconds for new bytes. A view opened later
+  finds the terminal by its `agent-chat.session` label and reads the whole
+  conversation from the file. The `claude-herdr-status` hooks label the
+  terminal and report the session's state, so the agent lists show it like a
+  terminal session; the relay reports `blocked` while a permission prompt
+  waits. Each message gets a bubble, and an answer's bubble grows while it
+  streams. A tool call shows as a chip with the tool and what it works on; a
+  click opens its input (an edit as a diff) and its result. A permission
+  prompt shows as a card above the box: Allow runs the call, Deny sends the
+  session a refusal. After each turn the view asks the session for its
+  context breakdown and keeps the answer in the shared state
+  `agent-chat.context.<terminal>`. In the box, Enter sends the text as one
+  message and Shift+Enter starts a new line; `pane.go` onto the view puts
+  the keyboard in the box. The prop `fixture` shows a capture from
+  `fixtures/` with no session. `model.js` (events to rows) and `session.js`
+  (the relay snippets and the stream-json lines) hold the logic their tests
+  cover.
 - `keys.json`: the `layout:workbench` section, merged into the herdr-app
   `keys.json`. herdr-app and Toph edit that file, so it stays a real file.
 
