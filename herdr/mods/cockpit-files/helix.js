@@ -1,18 +1,34 @@
-// The session's helix pane, as plain data: how to start it, how to find it again and how to make
-// it open another file. Nothing here touches the app, so it runs under `node` (helix.test.mjs).
+// The session's helix, as plain data: how to start it, how to find it again and how to make it
+// open or close a file. Nothing here touches the app, so it runs under `node` (helix.test.mjs).
 //
-// One hx per session (space) runs in a pane split off the session's agent. It starts with
-// HERDR_OPEN naming a handoff file on the session's machine; the helix of the devkit overlay
-// (packages/helix) binds alt-f12 to `:open` on that file's content in such an hx, because
-// herdr-core cannot type ":". Opening another file writes its path to the handoff file and
-// presses esc, then alt-f12. The path reaches `:open` as one argument, so spaces need no quoting.
-// The hx terminal carries the label `wb.helix=<space id on its machine>`, which the start command
-// sets on itself.
+// A session (space) has up to two hx: one in a tab of its own (TAB) and one in a pane split off
+// the session's agent (PANE). Each starts with HERDR_OPEN naming its handoff file on the session's
+// machine; the helix of the devkit overlay (packages/helix) binds alt-f12 to `:open` on that
+// file's content in such an hx, because herdr-core cannot type ":". Opening another file writes
+// its path to the handoff file and presses esc, then alt-f12. The path reaches `:open` as one
+// argument, so spaces need no quoting. Closing one writes its path to `<handoff>.close` and
+// presses esc, then alt-f8. Such an hx also keeps its open buffers in `<handoff>.buffers`.
+// The hx terminal carries the label `<place label>=<space id on its machine>`, which the start
+// command sets on itself.
 
 export const LABEL = "wb.helix";
 
+/** An id as a file name. */
+const safe = (id) => localId(id).replace(/[^A-Za-z0-9_-]/g, "_");
+
+/** Where a session's hx runs: its label and its handoff file. The tab's handoff lies in a folder
+ *  of its own, so a window can watch its buffers file without watching all of /tmp. */
+export const PANE = { label: LABEL, handoff: (spaceId) => `/tmp/herdr-wb-helix-${safe(spaceId)}` };
+export const TAB = { label: "wb.helix-tab", handoff: (spaceId) => `/tmp/herdr-wb-helix-tab-${safe(spaceId)}/open` };
+
+/** The name of a session's helix tab. */
+export const TAB_NAME = "helix";
+
 /** The keys that make a running hx open the path in its handoff file. */
 export const OPEN_KEYS = ["esc", "alt+f12"];
+
+/** The keys that make a running hx close the buffer of the path in `<handoff>.close`. */
+export const CLOSE_KEYS = ["esc", "alt+f8"];
 
 /** An id without its machine prefix ("fram/s3" -> "s3"): what labels and `hc` on that machine use. */
 export const localId = (id) => String(id ?? "").split("/").pop();
@@ -23,35 +39,64 @@ export const machineOfAddress = (address) => {
   return a.includes("/") ? a.slice(0, a.lastIndexOf("/")) : null;
 };
 
-/** The handoff file of a space's hx, on the space's machine. */
-export const handoffPath = (spaceId) => `/tmp/herdr-wb-helix-${localId(spaceId).replace(/[^A-Za-z0-9_-]/g, "_")}`;
+/** The handoff file of a space's hx in `place`, on the space's machine. */
+export const handoffPath = (spaceId, place = PANE) => place.handoff(spaceId);
+
+/** The file a space's hx in `place` lists its open buffers in. */
+export const buffersPath = (spaceId, place = TAB) => `${handoffPath(spaceId, place)}.buffers`;
 
 // $1: the label, $2: the folder hx starts in, $3: the file. hc labels the terminal it runs in
 // ($HC_TERMINAL_ID); a failed label leaves hx running unlabelled.
 const START = 'hc label "$HC_TERMINAL_ID" "$1" >/dev/null 2>&1; cd "$2" || exit; exec hx "$3"';
 
-/** The argv of a new hx pane: `file` (absolute) open, started in `folder`, labelled for `spaceId`. */
-export function startArgv(spaceId, folder, file) {
-  return ["env", `HERDR_OPEN=${handoffPath(spaceId)}`, "sh", "-c", START, "wb-helix", `${LABEL}=${localId(spaceId)}`, folder, file];
+/** The argv of a new hx in `place`: `file` (absolute) open, started in `folder`, labelled for
+ *  `spaceId`. */
+export function startArgv(spaceId, folder, file, place = PANE) {
+  return ["env", `HERDR_OPEN=${handoffPath(spaceId, place)}`, "sh", "-c", START, "wb-helix", `${place.label}=${localId(spaceId)}`, folder, file];
 }
 
+/** The arguments of `tab.new` for a space's helix tab, `file` open, started in `folder`. */
+export const tabNewArgs = (spaceId, folder, file) =>
+  ({ space: spaceId, name: TAB_NAME, folder, argv: startArgv(spaceId, folder, file, TAB) });
+
+// $1: the file, $2: the text; the file's folder is made first.
+const WRITE = 'mkdir -p "$(dirname "$1")" && printf %s "$2" > "$1"';
+
 /** Writes a path to a space's handoff file: `exec("sh", handoffArgs(spaceId, file), { on })`. */
-export function handoffArgs(spaceId, file) {
-  return ["-c", 'printf %s "$2" > "$1"', "handoff", handoffPath(spaceId), file];
+export function handoffArgs(spaceId, file, place = PANE) {
+  return ["-c", WRITE, "handoff", handoffPath(spaceId, place), file];
+}
+
+/** Writes the path whose buffer the hx is to close: `exec("sh", closeArgs(spaceId, file), { on })`. */
+export function closeArgs(spaceId, file, place = TAB) {
+  return ["-c", WRITE, "handoff", `${handoffPath(spaceId, place)}.close`, file];
 }
 
 /** The `hc` arguments that make the hx at `address` open its handoff file, run on its machine. */
 export const openKeysArgs = (address) => ["keys", localId(address), ...OPEN_KEYS];
 
+/** The `hc` arguments that make the hx at `address` close the buffer named in `<handoff>.close`. */
+export const closeKeysArgs = (address) => ["keys", localId(address), ...CLOSE_KEYS];
+
 const HX = /(^|\/)\.?hx(-wrapped)?$/;
 
-/** The space's hx among herdr's `terminals()`: live, labelled for the space, on the space's
- *  machine (null: this one) and with hx still in the foreground. Null when none runs. */
-export function helixOf(terminals, spaceId, machine) {
-  const want = localId(spaceId);
-  return terminals.find((t) => t.state === "live" && t.labels?.[LABEL] === want
-    && machineOfAddress(t.address) === (machine ?? null)
-    && HX.test(t.foreground?.argv?.[0] ?? "hx")) ?? null;
+const labelled = (t, spaceId, machine, place) => t.state === "live" && t.labels?.[place.label] === localId(spaceId)
+  && machineOfAddress(t.address) === (machine ?? null);
+const running = (t) => HX.test(t.foreground?.argv?.[0] ?? "hx");
+
+/** The space's hx in `place` among herdr's `terminals()`: live, labelled for the space, on the
+ *  space's machine (null: this one) and with hx still in the foreground. Null when none runs. */
+export function helixOf(terminals, spaceId, machine, place = PANE) {
+  return terminals.find((t) => labelled(t, spaceId, machine, place) && running(t)) ?? null;
+}
+
+/** The space's helix tab: `{ address, tab, folder, running }` from herdr's `terminals()` and
+ *  `panes()`, `running` false once hx has exited there and the shell took over. Null without one. */
+export function helixTab(terminals, panes, spaceId, machine) {
+  const t = terminals.find((t) => labelled(t, spaceId, machine, TAB));
+  const pane = t && panes.find((p) => p.terminal === t.address);
+  if (!pane) return null;
+  return { address: t.address, tab: pane.tab, folder: t.cwd ?? pane.cwd ?? null, running: running(t) };
 }
 
 /** The pane a new hx splits off: the pane of the space's agent in its shown tab, else of any

@@ -5,12 +5,15 @@
 // published the session's repositories, the tree follows the focused agent: its terminal's
 // `herdr.folder` label (its own folder until the agent reports one) and its `herdr.bases`.
 // `bare: true` drops the surface background, as herdr's panels do inside the right panel. A click on a file opens it in
-// the session's helix pane (helix.js): the first one splits a pane running hx off the session's
-// agent, later ones reuse it while hx runs there. A click on a deleted file opens `diff-view` from
-// the base to the working copy. Works on jj and git repositories.
+// the session's helix tab (helix.js): the first one opens a tab running hx in the space, later
+// ones reuse it while hx runs there. A Ctrl-click (Cmd-click on macOS) opens it in the session's
+// helix pane instead: the first one splits a pane running hx off the session's agent, later ones
+// reuse it. A click on a deleted file opens `diff-view` from the base to the working copy. Works
+// on jj and git repositories.
 //
 // A right click opens the menu menu.js lays out, which this mod draws as a popup with props
-// `{ menu: true, ... }`. For a file: Open in helix, Open in default app (a file on another machine
+// `{ menu: true, ... }`. For a file: Open in helix (the tab), Open in helix pane, Open in default
+// app (a file on another machine
 // through a copy link.js fetches into the cache), View diff (`diff-view`), View diff in helix (the
 // file's diff from the base, written as a `.diff` file on the repository's machine and opened in
 // the helix pane), Show in folder (this machine only), Copy path and Show on GitHub (the file at
@@ -21,7 +24,7 @@ import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex, Scrollbar, v_virtual_list } from "gpui-base";
 import { agents, checking, closeOverlay, exec, focused, home, notify, openOverlay, panes, props, run, shared, spaces, terminals, theme, watchFolder } from "herdr";
 import * as vcs from "./vcs.js";
-import { anchorPane, diffPath, handoffArgs, helixOf, openKeysArgs, startArgv, writeDiffCommand } from "./helix.js";
+import { TAB, anchorPane, diffPath, handoffArgs, helixOf, helixTab, openKeysArgs, startArgv, tabNewArgs, writeDiffCommand } from "./helix.js";
 import { githubTarget, menuHeight, menuItems, parseRef, refArgs } from "./menu.js";
 import { REMOTE_SCRIPT, githubUrl } from "./github.js";
 import { openCommand, revealCommands } from "./system.js";
@@ -60,9 +63,29 @@ function target() {
   return { address: f?.terminal ?? null, machine: repo.machine, folder: repo.folder, bases, space: space.id, repo: true };
 }
 
-/** Opens `file` (absolute, on `machine`, null for this one) in the hx of the space `spaceId`
- *  and focuses it. Without a running hx it splits one off the space's agent, started in `folder`. */
-async function openInHelix(spaceId, machine, folder, file) {
+/** Opens `file` (absolute, on `machine`, null for this one) in the helix tab of the space
+ *  `spaceId` and shows it. Without one it opens a tab running hx, started in `folder`; a tab whose
+ *  hx has exited is closed and replaced. */
+async function openInHelixTab(spaceId, machine, folder, file) {
+  const on = machine ?? null;
+  const r = await exec("sh", handoffArgs(spaceId, file, TAB), { on });
+  if (r.code !== 0) throw new Error(r.stderr.trim() || "Cannot write the helix handoff file");
+  const tab = helixTab(terminals(), panes(), spaceId, on);
+  if (tab?.running) {
+    run("tab.select", { id: tab.tab });
+    run("pane.focus", { terminal: tab.address });
+    const keys = await exec("hc", openKeysArgs(tab.address), { on });
+    if (keys.code !== 0) throw new Error(keys.stderr.trim() || "hc keys failed");
+    return;
+  }
+  if (tab) run("tab.close", { id: tab.tab });
+  run("tab.new", tabNewArgs(spaceId, folder, file));
+}
+
+/** Opens `file` (absolute, on `machine`, null for this one) in the helix pane of the space
+ *  `spaceId` and focuses it. Without a running hx it splits one off the space's agent, started in
+ *  `folder`. */
+async function openInHelixPane(spaceId, machine, folder, file) {
   const on = machine ?? null;
   const r = await exec("sh", handoffArgs(spaceId, file), { on });
   if (r.code !== 0) throw new Error(r.stderr.trim() || "Cannot write the helix handoff file");
@@ -237,9 +260,10 @@ export default class CockpitFiles extends View {
     if (r.kind === "D") return openDiff(repo.on, repo.root, this.base, path);
     const space = this.space;
     if (!space) return;
+    const open = this.ctrlClick ? openInHelixPane : openInHelixTab;
     cx.spawn(async () => {
       try {
-        await openInHelix(space, repo.on, repo.root, `${repo.root}/${path}`);
+        await open(space, repo.on, repo.root, `${repo.root}/${path}`);
       } catch (e) {
         notify({ title: "Open in helix", body: String(e?.message ?? e), level: "error" });
       }
@@ -262,7 +286,8 @@ export default class CockpitFiles extends View {
     const { space, on, root, base, path, overlay } = this.menu;
     const file = path ? `${root}/${path}` : root;
     try {
-      if (id === "open-helix") await openInHelix(space, on, root, file);
+      if (id === "open-helix") await openInHelixTab(space, on, root, file);
+      else if (id === "open-helix-pane") await openInHelixPane(space, on, root, file);
       else if (id === "open-default") await runHere(openCommand(await onMac(), await localPath(on, file)));
       else if (id === "diff") openDiff(on, root, base, path);
       else if (id === "diff-helix") {
@@ -270,7 +295,7 @@ export default class CockpitFiles extends View {
         const c = writeDiffCommand(space, path, stamp, diffCommand({ root, from: base, to: null, path }));
         const r = await exec(c.cmd, c.args, { on, timeout: 60000 });
         if (r.code !== 0) throw new Error((r.stderr || `exit ${r.code}`).trim().split("\n")[0]);
-        await openInHelix(space, on, root, diffPath(space, path, stamp));
+        await openInHelixPane(space, on, root, diffPath(space, path, stamp));
       } else if (id === "show") await reveal(file);
       else if (id === "copy-path") {
         cx.write_to_clipboard(file);
@@ -350,7 +375,9 @@ export default class CockpitFiles extends View {
           .child(agent?.machine ? `${agent.machine}:${where}` : where))
         .when(Boolean(summary), (el) => el.child(div().flex_none().text_color(changed ? t.accent : t.dim).child(summary))))
       .child(v_flex().flex_1().min_h(0).p(6)
-        .child(div().flex_1().min_h(0).relative()
+        // The list reports clicks without modifiers: the press before a click tells a Ctrl-click.
+        .child(div().id("tree-area").flex_1().min_h(0).relative()
+          .on_mouse_down("left", (e) => { this.ctrlClick = Boolean(e.modifiers?.control || e.modifiers?.platform); })
           .child(v_virtual_list("tree", tree.length, ROW, (i) => tree[i].path,
             (range) => tree.slice(range.start, range.end).map((r) => this.treeRow(r, t)))
             .size_full().on_item_click((path, cx) => this.clickRow(path, cx))

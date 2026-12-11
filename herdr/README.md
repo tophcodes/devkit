@@ -128,16 +128,26 @@ runs along the bottom. This folder mirrors the herdr-app home
 - `mods/cockpit-files`: the tree of the project view's repository, on its
   machine (the focused agent's repository before wb-side published one), with
   every file changed since the session's first write marked. A
-  click on a file opens it in the session's helix pane: the first click splits
-  a pane running `hx` in the repository folder off the session's agent, to the
-  right; later clicks open the file in that hx while it runs, and focus it. The
-  pane's terminal carries the label `wb.helix=<space id>`. The hx is the
-  devkit helix (`packages/helix`) started with `HERDR_OPEN`: the mod writes the
-  path to that handoff file and presses Escape and Alt-F12, which runs `:open`
-  on it, because herdr-core cannot type ":". A click on a deleted file opens its
-  diff in `mods/diff-view`. `helix.js` holds the starting, finding and
-  opening, tested by `helix.test.mjs`. A right click on a file opens a menu:
-  Open in helix, Open in default app, View diff, View diff in helix, Show in
+  click on a file opens it in the session's helix tab: the first click opens a
+  tab named helix in the session's space, running `hx` in the repository
+  folder on the session's machine; later clicks open the file in that hx and
+  show the tab. A helix tab whose hx has exited is closed and opened anew. Its
+  terminal carries the label `wb.helix-tab=<space id>`. A Ctrl-click (Cmd-click
+  on macOS) opens the file in the session's helix pane instead: the first one
+  splits a pane running `hx` off the session's agent, to the right; later ones
+  open the file in that hx while it runs, and focus it. The pane's terminal
+  carries the label `wb.helix=<space id>`. Each hx is the devkit helix
+  (`packages/helix`) started with `HERDR_OPEN` naming a handoff file of its
+  own: the mod writes the path to that file and presses Escape and Alt-F12,
+  which runs `:open` on it, because herdr-core cannot type ":". Such an hx
+  keeps the paths of its open buffers and its focused one in
+  `$HERDR_OPEN.buffers`, and Escape and Alt-F8 close the buffer whose path is
+  in `$HERDR_OPEN.close`. The tab's handoff file lies in a folder of its own
+  under `/tmp`, so a window can watch it. A click on a deleted file opens its
+  diff in `mods/diff-view`. `helix.js` holds the starting, finding, opening
+  and closing, tested by `helix.test.mjs`; `mods/wb-tabs` holds a copy of it.
+  A right click on a file opens a menu: Open in helix (the tab), Open in helix
+  pane, Open in default app, View diff, View diff in helix, Show in
   folder, Copy path and Show on GitHub; on a folder: Show in folder and Copy
   path. The two diff entries are greyed out for a file unchanged since the
   session's base. View diff in helix writes the file's diff from the base

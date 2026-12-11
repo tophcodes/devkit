@@ -69,6 +69,7 @@ export function menuItems({ dir, kind, machine, github }) {
   const unchanged = kind ? {} : { disabled: true, tooltip: "Unchanged since the session's base" };
   return [
     { id: "open-helix", label: "Open in helix", ...gone },
+    { id: "open-helix-pane", label: "Open in helix pane", ...gone },
     { id: "open-default", label: "Open in default app", ...gone },
     { separator: true },
     { id: "diff", label: "View diff", ...unchanged },

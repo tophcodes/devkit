@@ -5,8 +5,8 @@ import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync 
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
-  LABEL, OPEN_KEYS, anchorPane, diffPath, handoffArgs, handoffPath, helixOf, localId, machineOfAddress,
-  openKeysArgs, startArgv, writeDiffCommand,
+  CLOSE_KEYS, LABEL, OPEN_KEYS, TAB, anchorPane, buffersPath, closeArgs, closeKeysArgs, diffPath, handoffArgs, handoffPath,
+  helixOf, helixTab, localId, machineOfAddress, openKeysArgs, startArgv, tabNewArgs, writeDiffCommand,
 } from "./helix.js";
 import { command } from "./patch.js";
 
@@ -117,4 +117,44 @@ test("a diff for hx goes to a fresh folder per request and replaces the earlier 
 test("the diff written for hx is diff-view's command for that one file", () => {
   const c = writeDiffCommand("s1", "a.md", 1, command({ root: "/r", from: "abc", path: "a.md" }));
   assert.deepEqual(c.args.slice(5), ["sh", "-c", c.args[7], "diff-view", "/r", "abc", "", "a.md", 'root-file:"a.md"']);
+});
+
+test("the helix tab has its own handoff folder, buffers file and label", () => {
+  assert.equal(handoffPath("fram/s3", TAB), "/tmp/herdr-wb-helix-tab-s3/open");
+  assert.equal(buffersPath("fram/s3"), "/tmp/herdr-wb-helix-tab-s3/open.buffers");
+  const args = tabNewArgs("fram/s3", "/r", "/r/a.md");
+  assert.deepEqual({ ...args, argv: undefined }, { space: "fram/s3", name: "helix", folder: "/r", argv: undefined });
+  assert.deepEqual(args.argv.slice(0, 2), ["env", "HERDR_OPEN=/tmp/herdr-wb-helix-tab-s3/open"]);
+  assert.deepEqual(args.argv.slice(-3), ["wb.helix-tab=s3", "/r", "/r/a.md"]);
+});
+
+test("a running hx closes the buffer named in its close file on esc, alt-f8", () => {
+  assert.deepEqual(CLOSE_KEYS, ["esc", "alt+f8"]);
+  assert.deepEqual(closeKeysArgs("fram/t7"), ["keys", "t7", "esc", "alt+f8"]);
+  const dir = mkdtempSync(join(tmpdir(), "wb-helix-"));
+  try {
+    // The handoff folder does not exist yet: the write makes it.
+    const args = closeArgs("s3", "/x/a b.md");
+    assert.equal(args[3], "/tmp/herdr-wb-helix-tab-s3/open.close");
+    execFileSync("sh", [...args.slice(0, 3), join(dir, "tab", "open.close"), ...args.slice(4)]);
+    assert.equal(readFileSync(join(dir, "tab", "open.close"), "utf8"), "/x/a b.md");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("helixTab finds the tab of the space's labelled terminal, and whether hx still runs there", () => {
+  const terms = [
+    { ...term("fram/t2", { [TAB.label]: "s3" }, "fish"), cwd: "/r" },
+    term("t3", { [TAB.label]: "s3" }),
+    term("t4", { [LABEL]: "s3" }),
+  ];
+  const panes = [{ terminal: "fram/t2", tab: "fram/b", cwd: "/r" }, { terminal: "t3", tab: "c", cwd: "/q" }, { terminal: "t4", tab: "d" }];
+  assert.deepEqual(helixTab(terms, panes, "fram/s3", "fram"), { address: "fram/t2", tab: "fram/b", folder: "/r", running: false });
+  assert.deepEqual(helixTab(terms, panes, "s3", null), { address: "t3", tab: "c", folder: "/q", running: true });
+  assert.equal(helixTab(terms, panes, "s4", null), null);
+  assert.equal(helixTab(terms, [], "s3", null), null);
+  // The pane's hx and the tab's are told apart by their labels.
+  assert.equal(helixOf(terms, "s3", null).address, "t4");
+  assert.equal(helixOf(terms, "s3", null, TAB).address, "t3");
 });

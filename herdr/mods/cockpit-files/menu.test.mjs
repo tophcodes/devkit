@@ -11,10 +11,10 @@ const disabled = (items) => items.filter((it) => it.disabled).map((it) => it.id)
 
 test("a file's menu, in order", () => {
   const items = menuItems({ dir: false, kind: "M", machine: null, github: { url: "https://x" } });
-  assert.deepEqual(labels(items), ["Open in helix", "Open in default app", "---", "View diff", "View diff in helix", "---",
+  assert.deepEqual(labels(items), ["Open in helix", "Open in helix pane", "Open in default app", "---", "View diff", "View diff in helix", "---",
     "Show in folder", "Copy path", "Show on GitHub"]);
   assert.deepEqual(disabled(items), []);
-  assert.equal(menuHeight(items), 12 + 7 * 32 + 2 * 11);
+  assert.equal(menuHeight(items), 12 + 8 * 32 + 2 * 11);
 });
 
 test("an unchanged file greys out both diffs", () => {
@@ -32,7 +32,7 @@ test("a file on another machine cannot be shown in a folder", () => {
 
 test("a deleted file only offers its diffs, its path and GitHub", () => {
   const items = menuItems({ dir: false, kind: "D", machine: null, github: { url: "https://x" } });
-  assert.deepEqual(disabled(items), ["open-helix", "open-default", "show"]);
+  assert.deepEqual(disabled(items), ["open-helix", "open-helix-pane", "open-default", "show"]);
 });
 
 test("a folder's menu has Show in folder and Copy path", () => {
