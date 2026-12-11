@@ -1,0 +1,19 @@
+devkit herdr workbench
+
+Some files in this folder are adapted from third-party sources. Each such file
+keeps its upstream licence header.
+
+herdr-powertools (https://github.com/stefanoginella/herdr-powertools)
+Copyright 2026 Stefano Ginella
+Licensed under the Apache License, Version 2.0; the full text is in
+LICENSES/Apache-2.0.txt.
+
+- mods/file-finder/match.js and mods/file-finder/list.js are modified from its
+  go-to-file mod.
+- mods/explorer/lanes.js is a modified copy of the `lanes.js` of its git-panel
+  mod.
+
+The NOTICE file of herdr-powertools carries this attribution for these files:
+
+  Herdr Power Tools
+  Copyright 2026 Stefano Ginella
