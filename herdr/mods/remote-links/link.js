@@ -1,6 +1,7 @@
-// Opens the files and links that terminals print. An image or a Markdown file opens in a dialog
-// drawn by main.js, with the Markdown file's relative images in place; any other file opens in
-// the system viewer: `open` on macOS, `xdg-open` elsewhere. A file on another machine is copied
+// Opens the files and links that terminals print. An image, a Markdown file or a text file opens in
+// a dialog drawn by main.js: the Markdown file with its relative images in place, the text file
+// read-only with syntax colours. Binary and unknown types open in the system viewer: `open` on
+// macOS, `xdg-open` elsewhere. A file on another machine is copied
 // through herdr-core first. Copies land in <herdr-app home>/cache/remote-links/, because image()
 // draws files under the herdr-app home only. A loopback URL from another machine's terminal opens
 // against that machine's hostname, which the tailnet resolves; the dev server there has to listen
@@ -8,12 +9,13 @@
 // a notification, so a click never ends without a visible result.
 import { appHome, exec, hc, notify, openOverlay, readTextFile } from "herdr";
 import { fileSize, resolvePath, splitImages, svgSize } from "./markdown.js";
+import { isTextPath, languageOf, looksBinary } from "./text.js";
 
 // herdr-core's machine.exec keeps the first 8 MiB of a program's output and drops the rest, so a
 // remote copy larger than that is refused before it starts.
 const MAX_BYTES = 8 << 20;
-// readTextFile reads at most 1 MiB; a larger Markdown file opens in the system viewer.
-const MAX_MARKDOWN = 1 << 20;
+// readTextFile reads at most 1 MiB; a larger Markdown or text file opens in the system viewer.
+const MAX_TEXT = 1 << 20;
 // A link handler has 30 seconds to answer; a copy has to end before that.
 const COPY_SECONDS = 20;
 // tar writes a 512-byte header per file and pads its data to 512 bytes.
@@ -52,7 +54,8 @@ async function openFile(link, { machine, cwd }) {
     throw new Error(`${where} has ${mib(file.size)} MiB; herdr-core copies at most ${mib(MAX_BYTES)} MiB`);
   }
 
-  if (MARKDOWN.test(file.path) && file.size <= MAX_MARKDOWN) return showMarkdown(machine, file.path, where);
+  if (MARKDOWN.test(file.path) && file.size <= MAX_TEXT) return showMarkdown(machine, file.path, where);
+  if (isTextPath(file.path) && file.size <= MAX_TEXT && (await showText(machine, file.path, where))) return;
   if (IMAGE.test(file.path)) {
     const copy = await copyIn(machine, [file.path]);
     const [size] = await imageSizes([copy.local(file.path)]);
@@ -99,6 +102,27 @@ async function showMarkdown(machine, path, where) {
     return { alt: p.alt, src: copy.src(f.path), size: sizes[take.indexOf(f.path)] };
   });
   openOverlay({ mod: MOD, kind: "dialog", width: 0.8, height: 0.85, props: { title: where, markdown: shown } });
+}
+
+// Opens the file read-only in the dialog. Returns false when its first KiB holds a NUL byte or it
+// is no valid text, so the caller hands it to the system viewer.
+async function showText(machine, path, where) {
+  let text;
+  try {
+    text = await readTextFile(path, { on: machine });
+  } catch {
+    return false;
+  }
+  if (text === null) throw new Error(`${where} could not be read`);
+  if (looksBinary(text)) return false;
+  openOverlay({
+    mod: MOD,
+    kind: "dialog",
+    width: 0.8,
+    height: 0.85,
+    props: { title: where, text: { value: text, language: languageOf(path) } },
+  });
+  return true;
 }
 
 // Resolves each path on the machine (null: this one) to `{ path, size }` with an absolute path, or

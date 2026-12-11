@@ -1,7 +1,7 @@
 ## Purpose
 
 Opens a file that a terminal shows, from this machine or another one, in the place that
-fits its type: a herdr-app popup for images and Markdown, the system viewer for the rest.
+fits its type: a herdr-app popup for images, Markdown and text, the system viewer for the rest.
 
 ## ADDED Requirements
 
@@ -34,8 +34,22 @@ and shown in place.
 - **WHEN** the clicked `README.md` on another machine contains `![arch](docs/arch.svg)`
 - **THEN** the popup shows the rendered text with the diagram in place
 
+### Requirement: Text in a popup
+A text file of at most 1 MiB SHALL open read-only in a herdr-app popup, with syntax colours
+for the language its extension names. A file counts as text when its extension or name is
+on the viewer's list of text types and its first KiB holds no NUL byte.
+
+#### Scenario: A source file
+- **WHEN** the clicked file is `src/main.rs` on another machine
+- **THEN** a popup shows its text read-only with Rust syntax colours, and Escape closes it
+
+#### Scenario: A binary file with a text extension
+- **WHEN** the clicked file ends in `.txt` and its first KiB holds a NUL byte
+- **THEN** it opens in the system viewer
+
 ### Requirement: Everything else in the system viewer
-A file of any other type SHALL open in the system viewer of the window's machine.
+A file of any other type, and a binary file, SHALL open in the system viewer of the window's
+machine.
 
 #### Scenario: A PDF on macOS
 - **WHEN** the person clicks a PDF path in a window on macOS

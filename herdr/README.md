@@ -22,10 +22,12 @@ runs along the bottom. This folder mirrors the herdr-app home
   `editor.js` exists in all three, because a mod cannot import from another
   mod's folder. Keep the three copies identical.
 - `mods/remote-links`: the layout's file viewer and link handler. A Ctrl-click
-  on a file in any terminal, on this machine or another one, opens an image or
-  a Markdown file in a dialog, with the Markdown file's relative images in
-  place, and any other file in the system viewer: `open` on macOS, `xdg-open`
-  elsewhere. herdr-core copies a remote file into `cache/remote-links/` in the
+  on a file in any terminal, on this machine or another one, opens an image, a
+  Markdown file or a text file in a dialog: the Markdown file with its relative
+  images in place, the text file read-only with syntax colours. A text file is
+  one of at most 1 MiB whose extension or name `text.js` lists and whose first
+  KiB holds no NUL byte. Binary and unknown types open in the system viewer:
+  `open` on macOS, `xdg-open` elsewhere. herdr-core copies a remote file into `cache/remote-links/` in the
   herdr-app home first and refuses one above 8 MiB. A Ctrl-click on a
   localhost URL in a terminal on another machine opens it against that
   machine's tailnet hostname.
@@ -42,7 +44,7 @@ runs along the bottom. This folder mirrors the herdr-app home
   machine, with every file changed since the agent's first write marked. A
   click on a changed file opens its diff in `mods/diff-view`, a click on any
   other file opens it through the file viewer. It holds copies of
-  `mods/explorer/vcs.js` and of `link.js` and `markdown.js` from
+  `mods/explorer/vcs.js` and of `link.js`, `markdown.js` and `text.js` from
   `mods/remote-links`; keep the copies identical.
 - `mods/diff-view`: a read-only unified diff in a dialog, from `jj diff --git`
   in a jj repository and `git diff` elsewhere.
@@ -65,8 +67,8 @@ runs along the bottom. This folder mirrors the herdr-app home
   root in the shared state `file-finder.recent`. The space's machine lists
   the files with `rg --files`. When a repository has more files than one
   reply holds, every pause in typing asks that machine for the matching
-  files. `link.js` and `markdown.js` exist in `remote-links` and in
-  `file-finder`, which calls the viewer's `handleLink`. Keep both copies
+  files. `link.js`, `markdown.js` and `text.js` exist in `remote-links` and
+  in `file-finder`, which calls the viewer's `handleLink`. Keep the copies
   identical.
 - `keys.json`: the `layout:workbench` section, merged into the herdr-app
   `keys.json`. herdr-app and Toph edit that file, so it stays a real file.
