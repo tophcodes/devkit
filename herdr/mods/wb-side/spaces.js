@@ -569,7 +569,8 @@ export class SpaceList {
   // Only what's unusual, beside the projects or folder: "herdr \u00b7 spike \u21912 \u21931".
   // The repo goes under its checkout or beside its projects (`tree`); the repo or branch goes when the
   // name already says it (a worktree is named after its branch), and master/main go: nearly
-  // every space is on one. When the line is full, it and the folder give way in proportion.
+  // every space is on one. It takes only its own width, so the projects or folder beside it get
+  // the rest of the line; when the line is full, both give way in proportion.
   gitTail(g, tree, name, t) {
     const raw = g.branch ?? "detached";
     const fullName = name.toLowerCase();
@@ -583,7 +584,7 @@ export class SpaceList {
     const repo = tree || same(g.name) ? "" : g.name;
     const where = [repo, branch].filter(Boolean).join(" \u00b7 ");
     return h_flex()
-      .flex_auto()
+      .flex_initial()
       .min_w(where ? SIDE_MIN : 0)
       .gap(5)
       .justify_end()
@@ -608,7 +609,7 @@ export class SpaceList {
     const where = mine.length
       // Projects that do not fit on one line wrap onto the next.
       ? h_flex().flex_1().min_w(0).flex_wrap().gap(6).items_center().children(mine.map((p) =>
-        h_flex().min_w(0).gap(5).items_center().max_w(140)
+        h_flex().min_w(0).gap(5).items_center()
           .child(projectMark(t, p, 16))
           .child(div().min_w(0).truncate().text_color(t.muted).child(p.name))))
       : div().flex_1().min_w(0).truncate().text_color(t.dim)
