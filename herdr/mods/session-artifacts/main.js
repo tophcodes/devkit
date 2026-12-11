@@ -21,7 +21,8 @@
 import { View, div, svg } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
 import { agents, checking, closeOverlay, exec, focused, layout, notify, openOverlay, props, setShared, shared, spaces, terminals, theme, window } from "herdr";
-import { copyFileCommand, menuItems, openCommand, revealCommands } from "./actions.js";
+import { menuItems } from "./actions.js";
+import { copyFileCommand, openCommand, revealCommands } from "./system.js";
 import { READ, absolute, ago, display, emptyList, entriesOf, merge, newestFirst, parseRead, pinKey, sessionOf, togglePin } from "./artifacts.js";
 import { handleLink, localPath } from "./link.js";
 
