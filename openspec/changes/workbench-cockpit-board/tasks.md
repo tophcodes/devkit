@@ -24,7 +24,7 @@
 
 ## 3. Board
 
-- [ ] 3.1 Add the `idea` schema to devkit's own `openspec/schemas/` and to every template with an `openspec/` folder; verify `openspec schema validate idea` in devkit and a template build in `just check`
+- [x] 3.1 Add the `idea` schema to devkit's own `openspec/schemas/` and to every template with an `openspec/` folder; verify `openspec schema validate idea` in devkit and a template build in `just check`
 - [ ] 3.2 Add the `change-board` mod: read `openspec list --all --json` and `openspec status --all --json` in one `exec`, derive columns, show cards with task progress and the ready-to-archive mark; verify `herdr-app check` and the board for `~/infra`
 - [ ] 3.3 List agents on cards from `herdr.change` and jump to the cockpit on click; verify with an agent in a change workspace
 

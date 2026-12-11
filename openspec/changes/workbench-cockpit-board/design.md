@@ -42,6 +42,10 @@ renders Markdown with `TextView.markdown`.
   repository's `openspec/config.yaml` tells the agent to call it before its first task.
   Rejected: mirroring Claude Code's todo list, which does not show up reliably.
 - **Status precedence**: archived, idea, in progress, proposed (specs/change-board).
+- **Promoting an idea.** `openspec new change --schema idea` writes `skip_specs: true`
+  into `.openspec.yaml`, because the schema has no specs. Promotion sets
+  `schema: spec-driven` and deletes that line; `openspec validate` rejects a change that
+  keeps it next to delta specs.
 - **One viewer for files.** `remote-links` becomes the file viewer for all terminals. It
   copies remote files into a cache under the herdr-app home, so `image()` can show them,
   and opens other types with `open` on macOS and `xdg-open` elsewhere.
