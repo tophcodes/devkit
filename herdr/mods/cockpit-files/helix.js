@@ -46,8 +46,10 @@ export const handoffPath = (spaceId, place = PANE) => place.handoff(spaceId);
 export const buffersPath = (spaceId, place = TAB) => `${handoffPath(spaceId, place)}.buffers`;
 
 // $1: the label, $2: the folder hx starts in, $3: the file. hc labels the terminal it runs in
-// ($HC_TERMINAL_ID); a failed label leaves hx running unlabelled.
-const START = 'hc label "$HC_TERMINAL_ID" "$1" >/dev/null 2>&1; cd "$2" || exit; exec hx "$3"';
+// ($HC_TERMINAL_ID); a failed label leaves hx running unlabelled. herdr runs a new tab's or
+// pane's argv in the person's shell and keeps that shell once the argv ends, so after hx the
+// script ends its own terminal, and with it the tab or pane.
+const START = 'hc label "$HC_TERMINAL_ID" "$1" >/dev/null 2>&1; cd "$2" || exit; hx "$3"; hc kill "$HC_TERMINAL_ID" >/dev/null 2>&1';
 
 /** The argv of a new hx in `place`: `file` (absolute) open, started in `folder`, labelled for
  *  `spaceId`. */
@@ -90,13 +92,17 @@ export function helixOf(terminals, spaceId, machine, place = PANE) {
   return terminals.find((t) => labelled(t, spaceId, machine, place) && running(t)) ?? null;
 }
 
-/** The space's helix tab: `{ address, tab, folder, running }` from herdr's `terminals()` and
- *  `panes()`, `running` false once hx has exited there and the shell took over. Null without one. */
+/** The space's helix tab: `{ address, tab, folder, running }` from herdr's `terminals()`, `running`
+ *  false once hx has exited there and a shell took over. The tab is the terminal's `herdr.tab`
+ *  label (prefixed with the machine, as `spaces()` names remote tabs), else its pane's tab in
+ *  `panes()`. Null without one. */
 export function helixTab(terminals, panes, spaceId, machine) {
   const t = terminals.find((t) => labelled(t, spaceId, machine, TAB));
-  const pane = t && panes.find((p) => p.terminal === t.address);
-  if (!pane) return null;
-  return { address: t.address, tab: pane.tab, folder: t.cwd ?? pane.cwd ?? null, running: running(t) };
+  if (!t) return null;
+  const label = t.labels["herdr.tab"];
+  const tab = label ? (machine ? `${machine}/${label}` : label) : panes.find((p) => p.terminal === t.address)?.tab;
+  if (!tab) return null;
+  return { address: t.address, tab, folder: t.cwd ?? null, running: running(t) };
 }
 
 /** The pane a new hx splits off: the pane of the space's agent in its shown tab, else of any

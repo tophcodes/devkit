@@ -32,7 +32,7 @@ function runStart(argv) {
   const dir = mkdtempSync(join(tmpdir(), "wb-helix-"));
   const bin = join(dir, "bin");
   mkdirSync(bin);
-  writeFileSync(join(bin, "hc"), `#!/bin/sh\nprintf '%s\\n' "$@" > "${dir}/hc"\n`);
+  writeFileSync(join(bin, "hc"), `#!/bin/sh\nprintf '%s\\n' "$@" >> "${dir}/hc"\n`);
   writeFileSync(join(bin, "hx"), `#!/bin/sh\n{ pwd; printf '%s\\n' "$HERDR_OPEN" "$@"; } > "${dir}/hx"\n`);
   chmodSync(join(bin, "hc"), 0o755);
   chmodSync(join(bin, "hx"), 0o755);
@@ -44,11 +44,11 @@ function runStart(argv) {
   }
 }
 
-test("a new hx labels its terminal and starts in the folder with the file and HERDR_OPEN", () => {
+test("a new hx labels its terminal, starts in the folder with the file and HERDR_OPEN, and ends the terminal when it exits", () => {
   const folder = mkdtempSync(join(tmpdir(), "wb-repo "));
   try {
     const r = runStart(startArgv("fram/s3", folder, `${folder}/a b.md`));
-    assert.deepEqual(r.hc.slice(0, 3), ["label", "t9", `${LABEL}=s3`]);
+    assert.deepEqual(r.hc.slice(0, 5), ["label", "t9", `${LABEL}=s3`, "kill", "t9"]);
     assert.deepEqual(r.hx.slice(0, 3), [folder, "/tmp/herdr-wb-helix-s3", `${folder}/a b.md`]);
   } finally {
     rmSync(folder, { recursive: true, force: true });
@@ -145,15 +145,17 @@ test("a running hx closes the buffer named in its close file on esc, alt-f8", ()
 
 test("helixTab finds the tab of the space's labelled terminal, and whether hx still runs there", () => {
   const terms = [
-    { ...term("fram/t2", { [TAB.label]: "s3" }, "fish"), cwd: "/r" },
-    term("t3", { [TAB.label]: "s3" }),
+    { ...term("fram/t2", { [TAB.label]: "s3", "herdr.tab": "b" }, "fish"), cwd: "/r" },
+    { ...term("t3", { [TAB.label]: "s3" }), cwd: "/q" },
     term("t4", { [LABEL]: "s3" }),
   ];
-  const panes = [{ terminal: "fram/t2", tab: "fram/b", cwd: "/r" }, { terminal: "t3", tab: "c", cwd: "/q" }, { terminal: "t4", tab: "d" }];
+  // Only the shown tab's panes may be listed: the label names the tab without them.
+  const panes = [{ terminal: "t3", tab: "c" }, { terminal: "t4", tab: "d" }];
   assert.deepEqual(helixTab(terms, panes, "fram/s3", "fram"), { address: "fram/t2", tab: "fram/b", folder: "/r", running: false });
   assert.deepEqual(helixTab(terms, panes, "s3", null), { address: "t3", tab: "c", folder: "/q", running: true });
   assert.equal(helixTab(terms, panes, "s4", null), null);
   assert.equal(helixTab(terms, [], "s3", null), null);
+  assert.equal(helixTab(terms, [], "fram/s3", "fram").tab, "fram/b");
   // The pane's hx and the tab's are told apart by their labels.
   assert.equal(helixOf(terms, "s3", null).address, "t4");
   assert.equal(helixOf(terms, "s3", null, TAB).address, "t3");
