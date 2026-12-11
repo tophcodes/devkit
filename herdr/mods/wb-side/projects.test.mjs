@@ -1,0 +1,123 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { spawnSync } from "node:child_process";
+import {
+  ROOT_SCRIPT, basename, countTasks, githubUrl, matchProjects, normalize, parseRoot, projectFrom, repoKey,
+  sessionChange, sessionFolders, tildify,
+} from "./projects.js";
+
+const terms = [
+  { address: "t1", labels: { "herdr.space": "sp1", "herdr.folder": "/r/a", "herdr.folders": "/r/a:/r/b/sub::/tmp/x", "herdr.change": "fix-it" } },
+  { address: "t2", labels: { "herdr.space": "sp1", "herdr.folder": "/r/c" } },
+  { address: "t3", labels: { "herdr.space": "sp2", "herdr.folder": "/r/z" } },
+  { address: "fram/t4", labels: { "herdr.space": "sp1", "herdr.folder": "/srv/other" } },
+  { address: "fram/t5", labels: { "herdr.space": "spf", "herdr.folder": "/srv/f", "herdr.change": "remote-change" } },
+  { address: "t6", labels: null },
+];
+
+test("a session's folders: the space's, then each terminal's folder labels, once each", () => {
+  const space = { id: "sp1", machine: null, folder: "/r/a" };
+  assert.deepEqual(sessionFolders(space, terms), ["/r/a", "/r/b/sub", "/tmp/x", "/r/c"]);
+});
+
+test("a remote space takes only its machine's terminals, by its id without the prefix", () => {
+  const space = { id: "fram/spf", machine: "fram", folder: "" };
+  assert.deepEqual(sessionFolders(space, terms), ["", "/srv/f"]);
+  assert.deepEqual(sessionChange(space, terms), { machine: "fram", change: "remote-change", folder: "/srv/f" });
+});
+
+test("a session's change comes from the first terminal labelled with one", () => {
+  assert.deepEqual(sessionChange({ id: "sp1", machine: null, folder: "/r" }, terms), { machine: null, change: "fix-it", folder: "/r/a" });
+  assert.equal(sessionChange({ id: "sp2", machine: null, folder: "/r" }, terms), null);
+  const noFolder = [{ address: "t9", labels: { "herdr.space": "sp9", "herdr.change": "c" } }];
+  assert.deepEqual(sessionChange({ id: "sp9", machine: null, folder: "/home/x" }, noFolder), { machine: null, change: "c", folder: "/home/x" });
+});
+
+test("tasks count every checkbox, the ticked ones as done", () => {
+  const md = "## 1. Setup\n- [x] 1.1 one\n- [ ] 1.2 two\n  - [X] 1.3 nested\n-[x] not a box\n* [x] other bullet\ntext - [x] inline\n";
+  assert.deepEqual(countTasks(md), { done: 2, total: 3 });
+  assert.deepEqual(countTasks(""), { done: 0, total: 0 });
+  assert.deepEqual(countTasks(null), { done: 0, total: 0 });
+});
+
+test("a jj workspace resolves to its main repository", () => {
+  const out = "/home/me\njj\n/home/me/sessions/b/devkit-b\n../../../../code/devkit/.jj/repo\n";
+  assert.deepEqual(parseRoot(out), { home: "/home/me", root: "/home/me/code/devkit" });
+  assert.deepEqual(parseRoot("/home/me\njj\n/home/me/code/devkit\n"), { home: "/home/me", root: "/home/me/code/devkit" });
+  assert.deepEqual(parseRoot("/home/me\njj\n/w\n/abs/main/.jj/repo\n"), { home: "/home/me", root: "/abs/main" });
+});
+
+test("a git worktree resolves to its main repository, a plain checkout to itself", () => {
+  assert.deepEqual(parseRoot("/h\ngit\n/h/wt\ngitdir: /h/code/x/.git/worktrees/wt\n"), { home: "/h", root: "/h/code/x" });
+  assert.deepEqual(parseRoot("/h\ngit\n/h/code/x\n"), { home: "/h", root: "/h/code/x" });
+  assert.deepEqual(parseRoot("/h\n"), { home: "/h", root: null });
+  assert.deepEqual(parseRoot(""), { home: "", root: null });
+});
+
+test("normalize folds . and ..", () => {
+  assert.equal(normalize("/a/b/../c/./d/"), "/a/c/d");
+  assert.equal(normalize("/a/../../b"), "/b");
+});
+
+test("the root script finds the main repository of a jj workspace, a repo and nothing", (t) => {
+  const dir = realpathSync(mkdtempSync(join(tmpdir(), "wb-side-")));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  mkdirSync(join(dir, "code/devkit/.jj/repo"), { recursive: true });
+  mkdirSync(join(dir, "code/devkit/herdr/mods"), { recursive: true });
+  mkdirSync(join(dir, "sessions/b/devkit-b/.jj"), { recursive: true });
+  mkdirSync(join(dir, "sessions/b/devkit-b/openspec/changes"), { recursive: true });
+  writeFileSync(join(dir, "sessions/b/devkit-b/.jj/repo"), "../../../../code/devkit/.jj/repo");
+  mkdirSync(join(dir, "plain/sub"), { recursive: true });
+  mkdirSync(join(dir, "gitrepo/.git"), { recursive: true });
+  const run = (folder) => parseRoot(spawnSync("/bin/sh", ["-c", ROOT_SCRIPT, "sh", folder], { encoding: "utf8", env: { ...process.env, HOME: dir } }).stdout);
+  const main = join(dir, "code/devkit");
+  assert.deepEqual(run(join(dir, "sessions/b/devkit-b/openspec/changes")), { home: dir, root: main });
+  assert.deepEqual(run("~/code/devkit/herdr/mods"), { home: dir, root: main });
+  assert.deepEqual(run(join(dir, "gitrepo")), { home: dir, root: join(dir, "gitrepo") });
+  assert.deepEqual(run(join(dir, "plain/sub")), { home: dir, root: null });
+  assert.deepEqual(run(join(dir, "missing")), { home: dir, root: null });
+  assert.deepEqual(run(""), { home: dir, root: null });
+});
+
+test("a project matches a session on the same machine and repository", () => {
+  const projects = [
+    { id: "a", machine: null, folder: "~/code/devkit" },
+    { id: "b", machine: "fram", folder: "/srv/devkit" },
+    { id: "c", machine: null, folder: "~/code/unknown" },
+  ];
+  const roots = { a: "/h/code/devkit", b: "/h/code/devkit", c: undefined };
+  const got = matchProjects(projects, [repoKey(null, "/h/code/devkit")], (p) => roots[p.id]);
+  assert.deepEqual(got.map((p) => p.id), ["a"]);
+  assert.deepEqual(matchProjects(projects, [repoKey("fram", "/h/code/devkit")], (p) => roots[p.id]).map((p) => p.id), ["b"]);
+  assert.deepEqual(matchProjects(projects, [], (p) => roots[p.id]), []);
+});
+
+test("GitHub links come only from github.com remotes", () => {
+  assert.equal(githubUrl("git@github.com:tophcodes/devkit.git\n"), "https://github.com/tophcodes/devkit");
+  assert.equal(githubUrl("https://github.com/tophcodes/devkit"), "https://github.com/tophcodes/devkit");
+  assert.equal(githubUrl("https://user:tok@github.com/o/r.git"), "https://github.com/o/r");
+  assert.equal(githubUrl("ssh://git@github.com/o/r.git"), "https://github.com/o/r");
+  assert.equal(githubUrl("git@git.example.org:o/r.git"), null);
+  assert.equal(githubUrl("https://github.com.evil.example/o/r"), null);
+  assert.equal(githubUrl(""), null);
+});
+
+test("paths shorten to ~ under home", () => {
+  assert.equal(tildify("/home/me/code/x", "/home/me"), "~/code/x");
+  assert.equal(tildify("/home/me", "/home/me"), "~");
+  assert.equal(tildify("/home/meow", "/home/me"), "/home/meow");
+  assert.equal(tildify("", "/home/me"), "~");
+  assert.equal(tildify("/srv/x", ""), "/srv/x");
+});
+
+test("a new project is named after its folder and keeps no icon", () => {
+  assert.equal(basename("~/code/devkit/"), "devkit");
+  assert.equal(basename("~"), "");
+  assert.deepEqual(projectFrom({ id: "p1", name: " ", machine: "", folder: " ~/code/devkit ", color: "ansi4" }),
+    { id: "p1", name: "devkit", machine: null, folder: "~/code/devkit", color: "ansi4", icon: null });
+  assert.equal(projectFrom({ id: "p2", name: "", machine: "fram", folder: "", color: "ansi1" }).name, "home");
+  assert.equal(projectFrom({ id: "p3", name: "Infra", machine: "fram", folder: "/srv", color: "ansi1" }).machine, "fram");
+});

@@ -71,3 +71,11 @@ test("every mod the layout names is in herdr/mods or shipped with herdr-app", ()
     assert.ok(own || SHIPPED.has(mod), `${mod}: neither in herdr/mods nor shipped`);
   }
 });
+
+test("the sidebar lists sessions over projects, and the view stack switches tabs and board", () => {
+  const lists = byId.get("sidebar-lists");
+  assert.deepEqual(lists.children.map((c) => c.content?.props?.part), ["spaces", "projects"]);
+  assert.ok(lists.children.every((c) => c.content.mod === "wb-side"));
+  // wb-side and wb-tabs select these children of the stack `view` by id.
+  assert.deepEqual(byId.get("view").children.map((c) => c.id), ["tabs-view", "board-view"]);
+});

@@ -1,21 +1,28 @@
 // Herdr's shipped sheet-side mod, cloned with mod.clone from herdr-app 0.1.21.
+// Its spaces part lists the active sessions (spaces.js), its projects part the registered
+// projects (projectlist.js); the project dialog opens as an overlay of this mod.
 import { View, div, image } from "gpui-kit";
 import { h_flex, v_flex, ScrollHandle } from "gpui-base";
 import { agents, checking, keys, layout, openOverlay, props, run, spaces, theme, updates, window } from "herdr";
 import { AgentList, groupedBySpace } from "./agents.js";
 import { SidebarMenu, formatShortcut, icon } from "./menus.js";
 import { SpaceList } from "./spaces.js";
+import { ProjectDialog, ProjectList, openProjectDialog } from "./projectlist.js";
 import { SIDEBAR, DEFAULT_SIDEBAR_WIDTH, expanded, findNode, sidebarMode, rememberWidth, toggleSidebar } from "./sidebar.js";
 
 export default class SheetSide extends View {
-  init(_props, cx) {
-    const options = props();
+  init(given, cx) {
+    // An overlay can start with empty init props; props() has them then.
+    const options = given && Object.keys(given).length ? given : props();
     if (options?.menu) { this.menu = new SidebarMenu(options, cx); return; }
+    if (options?.dialog === "project") { this.dialog = new ProjectDialog(options, cx); return; }
     this.part = options?.part ?? "spaces";
     const persist = !checking();
     if (this.part === "spaces") {
       this.spaces = new SpaceList(cx, persist);
       this.scroll = ScrollHandle.new();
+    } else if (this.part === "projects") {
+      this.projects = new ProjectList();
     } else if (this.part === "agents") {
       this.agents = new AgentList(cx, persist);
     }
@@ -100,10 +107,10 @@ export default class SheetSide extends View {
     cx.notify();
   }
 
-  spaceList(t, narrow, mac, width) {
+  spaceList(t, narrow, mac, width, cx) {
     const searchRow = mac && !narrow && !window()?.fullscreen;
     const allSpaces = spaces();
-    const spaceRows = this.spaces.rows(t, narrow, allSpaces);
+    const spaceRows = this.spaces.rows(t, narrow, allSpaces, cx);
     const active = allSpaces.find(s => s.active)?.id;
     if (active !== this.revealed || this.spaces.activeAt !== this.revealedAt || this.narrow !== narrow) {
       this.revealed = active;
@@ -116,7 +123,7 @@ export default class SheetSide extends View {
         if (e.pressed_button !== "left") this.cancelSpaceDrag(cx);
       })
       .when(searchRow, el => el.child(h_flex().flex_none().px(8).child(this.search(t, mac, width))))
-      .child(this.heading(t, narrow ? "" : "Spaces").mt(1).mx(narrow ? 0 : 8)
+      .child(this.heading(t, narrow ? "" : "Sessions").mt(1).mx(narrow ? 0 : 8)
         .when(narrow, el => el.justify_center().px(0))
         .child(this.button(t, "sheet-new-space", "plus", "New space", () => run("space.new"))))
       .child(v_flex().id("sheet-spaces").flex_1().min_h(0).px(narrow ? 0 : 8)
@@ -128,6 +135,15 @@ export default class SheetSide extends View {
         })
         .on_mouse_up("left", (_e, cx) => this.cancelSpaceDrag(cx))
         .children(spaceRows));
+  }
+
+  projectList(t, narrow, cx) {
+    return v_flex().size_full().min_h(0).text_size(13)
+      .child(this.heading(t, narrow ? "" : "Projects").mt(1).mx(narrow ? 0 : 8)
+        .when(narrow, el => el.justify_center().px(0))
+        .child(this.button(t, "wb-new-project", "plus", "New project", () => openProjectDialog())))
+      .child(v_flex().id("wb-projects").flex_1().min_h(0).px(narrow ? 0 : 8).gap(narrow ? 2 : 0)
+        .overflow_y_scrollbar().mode("hover").children(this.projects.rows(t, narrow, cx)));
   }
 
   agentList(t, narrow) {
@@ -147,9 +163,10 @@ export default class SheetSide extends View {
           .on_click(toggleSidebar).child("»"))));
   }
 
-  render() {
+  render(cx) {
     const t = theme();
     if (this.menu) return this.menu.render(t);
+    if (this.dialog) return this.dialog.render(t);
     const root = layout();
     const node = findNode(root, SIDEBAR.id);
     const width = node?.size?.px ?? DEFAULT_SIDEBAR_WIDTH;
@@ -159,7 +176,8 @@ export default class SheetSide extends View {
       case "top": return this.top(t, narrow, window()?.platform === "macos", width);
       case "foot": return this.footer(t, narrow);
       case "agents": return this.agents ? this.agentList(t, narrow) : div().size_full();
-      default: return this.spaces ? this.spaceList(t, narrow, window()?.platform === "macos", width) : div().size_full();
+      case "projects": return this.projects ? this.projectList(t, narrow, cx) : div().size_full();
+      default: return this.spaces ? this.spaceList(t, narrow, window()?.platform === "macos", width, cx) : div().size_full();
     }
   }
 }
