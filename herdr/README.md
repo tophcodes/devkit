@@ -29,6 +29,14 @@ runs along the bottom. This folder mirrors the herdr-app home
   herdr-app home first and refuses one above 8 MiB. A Ctrl-click on a
   localhost URL in a terminal on another machine opens it against that
   machine's tailnet hostname.
+- `mods/cockpit-files`: the focused agent's repository tree, on the agent's
+  machine, with every file changed since the agent's first write marked. A
+  click on a changed file opens its diff in `mods/diff-view`, a click on any
+  other file opens it through the file viewer. It holds copies of
+  `mods/explorer/vcs.js` and of `link.js` and `markdown.js` from
+  `mods/remote-links`; keep the copies identical.
+- `mods/diff-view`: a read-only unified diff in a dialog, from `jj diff --git`
+  in a jj repository and `git diff` elsewhere.
 - `keys.json`: the `layout:workbench` section, merged into the herdr-app
   `keys.json`. herdr-app and Toph edit that file, so it stays a real file.
 
