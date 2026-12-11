@@ -4,14 +4,15 @@
 // `herdr.bases` labels, the focused terminal's first, then any other terminal's. Before wb-side
 // published the session's repositories, the tree follows the focused agent: its terminal's
 // `herdr.folder` label (its own folder until the agent reports one) and its `herdr.bases`.
-// `bare: true` drops the surface background, as herdr's panels do inside the right panel. A click on a changed file opens `diff-view` from the base to the working copy;
-// a click on any other file opens it through the file viewer of `remote-links` (link.js and
-// markdown.js are copies of that mod's files). Works on jj and git repositories.
+// `bare: true` drops the surface background, as herdr's panels do inside the right panel. A click on a file opens it in
+// the session's helix pane (helix.js): the first one splits a pane running hx off the session's
+// agent, later ones reuse it while hx runs there. A click on a deleted file opens `diff-view` from
+// the base to the working copy. Works on jj and git repositories.
 import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex, Scrollbar, v_virtual_list } from "gpui-base";
-import { agents, focused, home, openOverlay, panes, props, shared, spaces, terminals, theme, watchFolder } from "herdr";
+import { agents, exec, focused, home, notify, openOverlay, panes, props, run, shared, spaces, terminals, theme, watchFolder } from "herdr";
 import * as vcs from "./vcs.js";
-import { handleLink } from "./link.js";
+import { anchorPane, handoffArgs, helixOf, openKeysArgs, startArgv } from "./helix.js";
 import { baseOf, flatten } from "./tree.js";
 import { REPO_VIEW, SESSION_REPOS, shownRepoOf } from "./repo-view.js";
 
@@ -21,7 +22,7 @@ const ROW = 26;
 // every repository at the slower pace.
 const REMOTE_EVERY = 5000, EVERY = 30000;
 
-/** The focused agent as { address, machine, folder, bases }, or null without one. */
+/** The focused agent as { address, machine, folder, bases, space }, or null without one. */
 function focusedAgent() {
   const address = focused()?.agent ?? agents().find((a) => a.focused)?.address ?? null;
   if (!address) return null;
@@ -30,7 +31,7 @@ function focusedAgent() {
   const machine = spaces().find((s) => s.id === agent?.space)?.machine
     ?? (address.includes("/") ? address.slice(0, address.lastIndexOf("/")) : null);
   const folder = term?.labels?.["herdr.folder"] || panes().find((p) => p.terminal === address)?.cwd || null;
-  return { address, machine, folder, bases: term?.labels?.["herdr.bases"] ?? null };
+  return { address, machine, folder, bases: term?.labels?.["herdr.bases"] ?? null, space: agent?.space ?? null };
 }
 
 /** What the tree shows, in focusedAgent's shape: the project view's repository, else the focused
@@ -41,7 +42,36 @@ function target() {
   if (!repo) return focusedAgent();
   const mine = terms.find((t) => t.address === f?.terminal)?.labels?.["herdr.bases"];
   const bases = [mine, ...terms.map((t) => t.labels?.["herdr.bases"])].filter(Boolean).join(":") || null;
-  return { address: f?.terminal ?? null, machine: repo.machine, folder: repo.folder, bases, repo: true };
+  return { address: f?.terminal ?? null, machine: repo.machine, folder: repo.folder, bases, space: space.id, repo: true };
+}
+
+/** Opens `file` (absolute, on `machine`, null for this one) in the hx of the space `spaceId`
+ *  and focuses it. Without a running hx it splits one off the space's agent, started in `folder`. */
+async function openInHelix(spaceId, machine, folder, file) {
+  const on = machine ?? null;
+  const r = await exec("sh", handoffArgs(spaceId, file), { on });
+  if (r.code !== 0) throw new Error(r.stderr.trim() || "Cannot write the helix handoff file");
+  const running = helixOf(terminals(), spaceId, on);
+  if (running) {
+    run("pane.focus", { terminal: running.address });
+    const keys = await exec("hc", openKeysArgs(running.address), { on });
+    if (keys.code !== 0) throw new Error(keys.stderr.trim() || "hc keys failed");
+    return;
+  }
+  const space = spaces().find((s) => s.id === spaceId);
+  const anchor = anchorPane(space, agents(), panes());
+  if (!anchor) throw new Error("The session has no pane to open helix beside");
+  run("pane.split", { direction: "right", pane: anchor.pane, argv: startArgv(spaceId, folder, file) });
+  // The new terminal shows up once the core has answered and hx labelled it; wait up to three
+  // seconds for it.
+  for (let i = 0; i < 15; i++) {
+    const started = helixOf(terminals(), spaceId, on);
+    if (started) {
+      run("pane.focus", { terminal: started.address });
+      return;
+    }
+    await exec("sleep", ["0.2"]).catch(() => null);
+  }
 }
 
 export default class CockpitFiles extends View {
@@ -133,19 +163,21 @@ export default class CockpitFiles extends View {
     if (!r) return;
     if (r.dir) return this.toggleFolder(path, cx);
     const repo = this.repo, name = repo.root.split("/").pop();
-    if (r.kind) {
+    if (r.kind === "D") {
       openOverlay({
         mod: "diff-view", kind: "dialog", width: 0.85, height: 0.85,
         props: { on: repo.on, root: repo.root, from: this.base, to: null, path, title: `${name}/${path}` },
       });
       return;
     }
-    const file = `${repo.root}/${path}`;
+    const space = this.space;
+    if (!space) return;
     cx.spawn(async () => {
-      await handleLink({
-        link: { kind: "file", raw: file, path: file },
-        source: { terminal: this.agent.address, machine: repo.on, cwd: repo.root, pane: null, tab: null, space: null },
-      });
+      try {
+        await openInHelix(space, repo.on, repo.root, `${repo.root}/${path}`);
+      } catch (e) {
+        notify({ title: "Open in helix", body: String(e?.message ?? e), level: "error" });
+      }
     });
   }
 
@@ -178,6 +210,7 @@ export default class CockpitFiles extends View {
 
   render(cx) {
     const agent = target();
+    this.space = agent?.space ?? null;
     const key = agent ? `${agent.machine ?? ""}\n${agent.folder ?? ""}` : null;
     if (key !== this.key) {
       this.key = key;

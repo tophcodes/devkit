@@ -116,9 +116,17 @@ runs along the bottom. This folder mirrors the herdr-app home
 - `mods/cockpit-files`: the tree of the project view's repository, on its
   machine (the focused agent's repository before wb-side published one), with
   every file changed since the session's first write marked. A
-  click on a changed file opens its diff in `mods/diff-view`, a click on any
-  other file opens it through the file viewer. It holds copies of
-  `vcs.js` from `mods/jj-history` and of `link.js`, `markdown.js` and `text.js` from
+  click on a file opens it in the session's helix pane: the first click splits
+  a pane running `hx` in the repository folder off the session's agent, to the
+  right; later clicks open the file in that hx while it runs, and focus it. The
+  pane's terminal carries the label `wb.helix=<space id>`. The hx is the
+  devkit helix (`packages/helix`) started with `HERDR_OPEN`: the mod writes the
+  path to that handoff file and presses Escape and Alt-F12, which runs `:open`
+  on it, because herdr-core cannot type ":". A click on a deleted file opens its
+  diff in `mods/diff-view`. `helix.js` holds the starting, finding and
+  opening, tested by `helix.test.mjs`. It holds copies of
+  `vcs.js` from `mods/jj-history`, of `patch.js` from `mods/diff-view`, and of
+  `link.js`, `markdown.js` and `text.js` from
   `mods/remote-links`; keep the copies identical.
 - `mods/diff-view`: a read-only unified diff in a dialog, from `jj diff --git`
   in a jj repository and `git diff` elsewhere.
