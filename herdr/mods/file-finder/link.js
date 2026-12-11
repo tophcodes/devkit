@@ -47,12 +47,8 @@ async function openUrl(url, machine) {
 
 async function openFile(link, { machine, cwd }) {
   const path = link.path ?? decodeURIComponent(link.raw.replace(/^file:\/\/[^/]*/, "")).replace(/(:\d+){1,2}$/, "");
-  const [file] = await probe(machine, [path], path.startsWith("/") ? undefined : cwd ?? undefined);
+  const file = await copyable(machine, path, cwd);
   const where = machine ? `${machine}:${file.path}` : file.path;
-  if (file.error) throw new Error(`${where} ${file.error}`);
-  if (machine && file.size > MAX_BYTES) {
-    throw new Error(`${where} has ${mib(file.size)} MiB; herdr-core copies at most ${mib(MAX_BYTES)} MiB`);
-  }
 
   if (MARKDOWN.test(file.path) && file.size <= MAX_TEXT) return showMarkdown(machine, file.path, where);
   if (isTextPath(file.path) && file.size <= MAX_TEXT && (await showText(machine, file.path, where))) return;
@@ -69,6 +65,25 @@ async function openFile(link, { machine, cwd }) {
     return;
   }
   await systemOpen(machine ? (await copyIn(machine, [file.path])).local(file.path) : file.path);
+}
+
+// The file at a path on the machine (null: this one) as `{ path, size }` with an absolute path.
+// Throws when it is missing, no regular file, or too large to copy from another machine.
+async function copyable(machine, path, cwd) {
+  const [file] = await probe(machine, [path], path.startsWith("/") ? undefined : cwd ?? undefined);
+  const where = machine ? `${machine}:${file.path}` : file.path;
+  if (file.error) throw new Error(`${where} ${file.error}`);
+  if (machine && file.size > MAX_BYTES) {
+    throw new Error(`${where} has ${mib(file.size)} MiB; herdr-core copies at most ${mib(MAX_BYTES)} MiB`);
+  }
+  return file;
+}
+
+// The file at an absolute path on the machine (null: this one) as a path on this machine: the file
+// itself, or a fresh copy in the cache when it lies on another machine.
+export async function localPath(machine, path) {
+  const file = await copyable(machine, path);
+  return machine ? (await copyIn(machine, [file.path])).local(file.path) : file.path;
 }
 
 async function showMarkdown(machine, path, where) {
