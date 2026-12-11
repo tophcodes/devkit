@@ -17,6 +17,8 @@ runs along the bottom. This folder mirrors the herdr-app home
 - `mods/wb-sidebar`: the sidebar's title row, host tree and new-space picker.
   The tree publishes the order `agent.next` and `agent.prev` follow: by host,
   space and tab, as it lists them. No other mod sets that order.
+  A space row's "+" offers Claude in a terminal or in the chat view
+  (`mods/agent-chat`), which opens as a tab of its own with a new session.
   `mods/wb-topbar`: the bar with the Agent | Board switch.
   `mods/cockpit-tasks`, `mods/cockpit-switch`: the tasks block and the
   Files | History switch of the cockpit column.

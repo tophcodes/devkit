@@ -1,9 +1,11 @@
 // The workbench sidebar, one mod with three views chosen by `props().view`:
 // - "head": the sidebar's title row with the new-space button; its block drags the window.
 // - "tree": each host, under it its spaces, under each space its tabs, under each tab its panes.
-//   A click shows that space, tab or pane. A space row's "+" starts a tab with an agent in its
-//   first pane; a host row's "+" opens the picker for that host. The tree publishes the agents in
+//   A click shows that space, tab or pane. A space row's "+" opens the new-tab menu; a host row's
+//   "+" opens the picker for that host. The tree publishes the agents in
 //   its order with setAgentOrder, so agent.next and agent.prev walk host, space and tab.
+// - "new-tab": the menu of a space row's "+" (props `space`): Claude in a terminal, or Claude in
+//   the agent-chat view with a session key of its own.
 // - "picker": the new-space dialog (props `machine`): recent spaces and a path input. Enter or a
 //   click on an entry opens a space there; Enter with nothing picked opens the typed path, and an
 //   empty path the host's home folder.
@@ -20,6 +22,10 @@ const AGENT = ["claude"];
 
 export function openPicker(machine) {
   openOverlay({ mod: "wb-sidebar", kind: "dialog", width: 560, height: 460, props: { view: "picker", machine: machine ?? null } });
+}
+
+function openNewTab(spaceId) {
+  openOverlay({ mod: "wb-sidebar", kind: "popup", width: 200, height: 76, props: { view: "new-tab", space: spaceId } });
 }
 
 const statusMark = (t, status) => div().w(10).flex_none().text_size(10).text_color(t[status] ?? t.dim).child(status ? "●" : "·");
@@ -91,7 +97,7 @@ class Tree {
         .on_click(() => run("space.select", { id: space.id }))
         .child(statusMark(t, space.status))
         .child(div().flex_1().min_w(0).truncate().text_color(space.active ? t.foreground : t.muted).when(space.active, (el) => el.font_semibold()).child(space.name))
-        .child(plus(`tab-new-${space.id}`, () => run("tab.new", { space: space.id, argv: AGENT }))),
+        .child(plus(`tab-new-${space.id}`, () => openNewTab(space.id))),
       ...space.tabs.filter((tab) => !tab.settled).flatMap((tab) => tabRows(space, tab)),
     ];
     const hostRows = (group) => [
@@ -177,7 +183,27 @@ class Picker {
   }
 }
 
-const VIEWS = { head: Head, tree: Tree, picker: Picker };
+class NewTab {
+  start(args) {
+    closeOverlay(props().overlay);
+    run("tab.new", { space: props().space, ...args });
+  }
+
+  render() {
+    const t = theme();
+    const item = (id, label, args) => h_flex().id(id).h(30).flex_none().px(10).items_center().rounded(7)
+      .text_color(t.foreground).hover((s) => s.bg(t.hover))
+      .on_click(() => this.start(args()))
+      .child(label);
+    // Each chat tab gets a session key of its own, so it starts a new session.
+    const chat = () => ({ mod: "agent-chat", props: { session: `chat-${Date.now().toString(36)}`, space: props().space } });
+    return v_flex().id("new-tab").size_full().p(6).gap(2).bg(t.popover).text_size(12.8)
+      .child(item("claude-terminal", "Claude (terminal)", () => ({ argv: AGENT })))
+      .child(item("claude-chat", "Claude (chat)", chat));
+  }
+}
+
+const VIEWS = { head: Head, tree: Tree, "new-tab": NewTab, picker: Picker };
 
 /** Shows the view `props().view` names; the tree when it names none. */
 export default class Sidebar extends View {
