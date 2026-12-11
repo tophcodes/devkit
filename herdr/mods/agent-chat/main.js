@@ -112,14 +112,11 @@ export default class AgentChat extends View {
       if (this.problem) { this.problem = null; cx.notify(); }
       const { lines, bytes } = takeLines(r.stdout);
       this.offset += bytes;
-      let changed = false, turnEnded = false;
-      const context = this.chat.context;
-      for (const line of lines) {
-        changed = applyLine(this.chat, line) || changed;
-        turnEnded ||= line.startsWith('{"type":"result"');
-      }
+      let changed = false;
+      const { context, turns } = this.chat;
+      for (const line of lines) changed = applyLine(this.chat, line) || changed;
       // After each turn the view asks for the context breakdown; the answer arrives in a later read.
-      if (turnEnded && !this.chat.ended) this.write(contextRequest(contextRequestId()));
+      if (this.chat.turns > turns && !this.chat.ended) this.write(contextRequest(contextRequestId()));
       if (this.chat.context !== context && this.terminal) setShared(`agent-chat.context.${this.terminal}`, this.chat.context);
       // The terminal is gone without the relay's last line (killed): the session ended too.
       if (this.sessionTerminal()) this.seen = true;

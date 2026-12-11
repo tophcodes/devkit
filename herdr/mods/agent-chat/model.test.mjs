@@ -212,3 +212,10 @@ test("images: a row with an image is taller", () => {
   const row = { k: "assistant", text: "See /tmp/a.png", rev: 0 };
   assert.ok(rowHeight(row, 600) > rowHeight({ ...row, text: "See nothing" }, 600));
 });
+
+test("each result counts a turn, whatever the order of its keys", () => {
+  const chat = play("chat");
+  assert.equal(chat.turns, 2);
+  applyLine(chat, '{"duration_ms":1,"type":"result","subtype":"success"}');
+  assert.equal(chat.turns, 3);
+});

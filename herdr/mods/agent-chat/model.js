@@ -21,6 +21,8 @@ export function emptyChat() {
     // The message whose partial events arrive now.
     message: null,
     busy: false,
+    // How many turns ended (result events).
+    turns: 0,
     ended: false,
     model: null,
     cwd: null,
@@ -223,6 +225,7 @@ export function applyEvent(chat, ev) {
       return false;
     }
     case "result": {
+      chat.turns++;
       chat.busy = chat.rows.some((r) => r.pending);
       for (const row of chat.rows) if (row.streaming) { row.streaming = false; touch(row); }
       if (ev.is_error) add(chat, { id: ev.uuid ?? `~result-${++localIds}`, k: "status", text: `The turn failed: ${ev.result || ev.subtype || "no reason given"}` });
