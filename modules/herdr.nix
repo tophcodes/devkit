@@ -32,6 +32,7 @@
     "sb-limits"
     "sb-context"
     "sb-machines"
+    "sb-session"
     "quick-actions"
     "file-finder"
     "agent-chat"

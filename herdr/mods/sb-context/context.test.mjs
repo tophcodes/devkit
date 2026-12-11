@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { LABEL, breakdownKey, focusedAgent, contextPercent, breakdown } from "./context.js";
+import { LABEL, breakdownKey, focusedAgent, contextPercent, breakdown, model } from "./context.js";
 
 // The `get_context_usage` answer the agent-chat fixture recorded.
 const answer = readFileSync(new URL("../agent-chat/fixtures/context.jsonl", import.meta.url), "utf8")
@@ -55,4 +55,15 @@ test("breakdown from the recorded answer", () => {
 test("no answer, no breakdown", () => {
   assert.equal(breakdown(undefined), null);
   assert.equal(breakdown({ totalTokens: 1 }), null);
+});
+
+test("the model label gives the display name and the id", () => {
+  const ts = [{ address: "t1", labels: { "claude.model": '{"display_name":"Opus 5.5","id":"claude-opus-5-5"}' } }];
+  assert.deepEqual(model(ts, "t1"), { name: "Opus 5.5", id: "claude-opus-5-5" });
+});
+
+test("a plain model label is the name alone, a missing one is none", () => {
+  assert.deepEqual(model([{ address: "t1", labels: { "claude.model": "Opus 5.5" } }], "t1"), { name: "Opus 5.5", id: null });
+  assert.equal(model([{ address: "t1", labels: {} }], "t1"), null);
+  assert.equal(model([{ address: "t1", labels: { "claude.model": "{}" } }], "t1"), null);
 });

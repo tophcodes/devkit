@@ -1,7 +1,8 @@
 ## Purpose
 
-Shows in the workbench's bottom bar how much of the Claude Code rate limits and of the
-focused session's context is used, and how loaded the machines are.
+Shows in the workbench's bottom bar the shown session, the focused agent's model, how much
+of the Claude Code rate limits and of the focused session's context is used, and how
+loaded the machines are.
 
 ## ADDED Requirements
 
@@ -45,10 +46,33 @@ knows.
 - **WHEN** one machine does not answer
 - **THEN** the popup marks it unreachable and shows the others
 
+### Requirement: Session segment
+The bar SHALL show at its left end the shown space's name, the repositories of the muster
+session whose workspace holds the folder of the space's agent, and that agent's folder.
+A click SHALL open a popup with the session's bookmark, creation time, session folder and
+workspaces. A space whose folder lies in no muster session SHALL show its name and folder.
+
+#### Scenario: A muster session
+- **WHEN** the shown space's agent works in a workspace of muster session `wb-integrate`
+- **THEN** the segment shows the space's name, the session's repositories and the agent's folder
+
+#### Scenario: Outside muster
+- **WHEN** the agent's folder lies in no muster workspace
+- **THEN** the segment shows the space's name and the folder, and the popup says it is outside muster
+
+### Requirement: Model segment
+The bar SHALL show the focused agent's model from its `claude.model` label, left of the
+context segment, and SHALL hide the segment without that label. A click SHALL open a
+popup with the model id when the label carries one.
+
+#### Scenario: Switching agents
+- **WHEN** the person focuses an agent running another model
+- **THEN** the segment shows that agent's model
+
 ### Requirement: Labels from the status line
-`claude-statusline` SHALL set `claude.context` to the used context percent and
-`claude.limits` to the rate limit windows with their reset times on every update, when
-it runs in a herdr-core terminal.
+`claude-statusline` SHALL set `claude.context` to the used context percent,
+`claude.limits` to the rate limit windows with their reset times and `claude.model` to
+the model's display name and id on every update, when it runs in a herdr-core terminal.
 
 #### Scenario: A status line update
 - **WHEN** Claude Code renders the status line in a herdr-core terminal

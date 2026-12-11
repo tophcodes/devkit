@@ -1,6 +1,6 @@
 // Number and time formatting for the bottom-bar segments. No herdr imports, so it runs under
-// `node` (limits.test.mjs, context.test.mjs). sb-limits and sb-context each hold this file;
-// keep the copies identical.
+// `node` (limits.test.mjs, context.test.mjs, session.test.mjs). sb-limits, sb-context and
+// sb-session each hold this file; keep the copies identical.
 
 /** A number from a number or a numeric string, else null. */
 export const num = (v) => {

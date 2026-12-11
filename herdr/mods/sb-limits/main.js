@@ -11,6 +11,10 @@ import { chip, tag, openPopup, popup, line } from "./segment.js";
 // the popup's, so the popup knows when the bar saw a value change.
 const seen = new Map();
 
+// A percent in the bar takes the width of "100%" in 12 px Geist, right-aligned, so the chip keeps
+// its width as the value changes and the bar's blocks can be sized to it.
+const VALUE_W = 31;
+
 export default class Limits extends View {
   render() {
     const t = theme();
@@ -21,7 +25,7 @@ export default class Limits extends View {
   }
 
   bar(t, cur) {
-    const value = (label, w) => [tag(t, label), div().text_color(t[level(w?.used)] ?? t.foreground).child(pct(w?.used))];
+    const value = (label, w) => [tag(t, label), div().min_w(VALUE_W).text_right().text_color(t[level(w?.used)] ?? t.foreground).child(pct(w?.used))];
     const body = cur
       ? [...value("5h", cur.limits.fiveHour), ...value("wk", cur.limits.sevenDay)]
       : [tag(t, "limits"), div().child("—")];

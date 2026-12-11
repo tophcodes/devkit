@@ -40,3 +40,21 @@ export function breakdown(answer) {
       .map((c) => ({ id: c.id ?? c.name, name: c.name, tokens: num(c.tokens) ?? 0, kind: c.kind ?? "used" })),
   };
 }
+
+export const MODEL_LABEL = "claude.model";
+
+/**
+ * The model from the terminal's `claude.model` label as { name, id }: the label is JSON with
+ * display_name and id; a plain string is the name alone (id null). Null without the label.
+ */
+export function model(terminals, address) {
+  const raw = (terminals ?? []).find((t) => t.address === address)?.labels?.[MODEL_LABEL];
+  if (typeof raw !== "string" || !raw) return null;
+  try {
+    const v = JSON.parse(raw);
+    if (v && typeof v === "object") return v.display_name || v.id ? { name: v.display_name || v.id, id: v.id ?? null } : null;
+  } catch {
+    // Not JSON: the name alone.
+  }
+  return { name: raw, id: null };
+}

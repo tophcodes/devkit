@@ -80,13 +80,28 @@ test("the sidebar lists sessions over projects, and the view stack switches tabs
   assert.deepEqual(byId.get("view").children.map((c) => c.id), ["tabs-view", "board-view"]);
 });
 
-test("no tab row: the work column runs from a top margin to a bottom margin, the rail sits at the right edge", () => {
+test("no tab row: the work column runs from a top margin to the status bar, the rail sits at the right edge", () => {
   assert.equal(byId.get("tabs"), undefined);
-  assert.deepEqual(byId.get("work").children.map((c) => c.id), ["work-top", "work-body", "work-bottom"]);
+  assert.deepEqual(byId.get("work").children.map((c) => c.id), ["work-top", "work-body", "status-bar"]);
   const rail = layout.children.at(-1);
   assert.equal(rail.id, "rail");
   assert.equal(rail.window_drag, true);
   assert.deepEqual(rail.content, { mod: "wb-tabs", props: { part: "rail" } });
   // The rail's panel buttons select these children of `panel-body` by id.
   assert.deepEqual(byId.get("panel-body").children.map((c) => c.id), ["files", "changes", "openspec"]);
+});
+
+test("the status bar is a slim chrome row: the session on the left, model, context and limits at the right end", () => {
+  const bar = byId.get("status-bar");
+  assert.equal(bar.type, "row");
+  assert.ok(bar.size.px <= 28, "at most 28 px high");
+  assert.equal(bar.background, undefined, "shows the window chrome");
+  assert.equal(bar.border, undefined);
+  const [session, ...segments] = bar.children;
+  assert.deepEqual(session.content, { mod: "sb-session" });
+  assert.deepEqual(session.size, { weight: 1 });
+  assert.deepEqual(segments.map((c) => c.content),
+    [{ mod: "sb-context", props: { part: "model" } }, { mod: "sb-context" }, { mod: "sb-limits" }]);
+  // The segments draw their chips at the right end of a fixed-width block.
+  assert.ok(segments.every((c) => c.type === "block" && "px" in c.size));
 });

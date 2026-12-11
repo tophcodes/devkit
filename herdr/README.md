@@ -79,15 +79,18 @@ runs along the bottom. This folder mirrors the herdr-app home
   herdr-app home first and refuses one above 8 MiB. A Ctrl-click on a
   localhost URL in a terminal on another machine opens it against that
   machine's tailnet hostname.
-- `mods/sb-limits`, `mods/sb-context`, `mods/sb-machines`: the bottom bar's
-  segments. Each draws a chip in the bar and opens its detail as a popup.
-  sb-limits shows the newest `claude.limits` label of any agent, sb-context
-  the focused agent's `claude.context` label and the chat view's breakdown
-  from shared state `agent-chat.context.<terminal>`. sb-machines runs one
-  script per machine every 10 seconds while the window is active and keeps
-  the figures in shared state `sb-machines.stats`. All three hold
-  `segment.js`, and sb-limits and sb-context hold `format.js`; keep the
-  copies identical.
+- `mods/sb-limits`, `mods/sb-context`, `mods/sb-machines`, `mods/sb-session`:
+  the bottom bar's segments. Each draws a chip in the bar and opens its detail
+  as a popup. sb-limits shows the newest `claude.limits` label of any agent,
+  sb-context the focused agent's `claude.context` label and the chat view's
+  breakdown from shared state `agent-chat.context.<terminal>`, and with
+  `part: "model"` that agent's `claude.model` label. sb-session shows the
+  shown space's name, the repositories of its muster session and its agent's
+  folder; it runs `muster ls --json` on the space's machine when the shown
+  space changes and every minute. sb-machines runs one script per machine
+  every 10 seconds while the window is active and keeps the figures in shared
+  state `sb-machines.stats`. All four hold `segment.js`, and sb-limits,
+  sb-context and sb-session hold `format.js`; keep the copies identical.
 - `mods/cockpit-files`: the focused agent's repository tree, on the agent's
   machine, with every file changed since the agent's first write marked. A
   click on a changed file opens its diff in `mods/diff-view`, a click on any

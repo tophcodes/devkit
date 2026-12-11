@@ -493,12 +493,57 @@
           ]
         },
         {
-          "id": "work-bottom",
+          "id": "status-bar",
           "type": "row",
           "size": {
-            "px": 8
+            "px": 28
           },
-          "children": []
+          "resizable": false,
+          "children": [
+            {
+              "id": "status-session",
+              "type": "block",
+              "size": {
+                "weight": 1
+              },
+              "content": {
+                "mod": "sb-session"
+              }
+            },
+            {
+              "id": "status-model",
+              "type": "block",
+              "size": {
+                "px": 108
+              },
+              "content": {
+                "mod": "sb-context",
+                "props": {
+                  "part": "model"
+                }
+              }
+            },
+            {
+              "id": "status-context",
+              "type": "block",
+              "size": {
+                "px": 78
+              },
+              "content": {
+                "mod": "sb-context"
+              }
+            },
+            {
+              "id": "status-limits",
+              "type": "block",
+              "size": {
+                "px": 134
+              },
+              "content": {
+                "mod": "sb-limits"
+              }
+            }
+          ]
         }
       ]
     },

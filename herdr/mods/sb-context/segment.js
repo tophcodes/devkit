@@ -1,17 +1,18 @@
 // The look every bottom-bar segment shares: a chip in the bar that opens a popup, and the
-// popup's frame. A mod imports only from its own folder, so sb-limits, sb-context and
-// sb-machines each hold this file; keep the copies identical.
+// popup's frame. A mod imports only from its own folder, so sb-limits, sb-context, sb-machines and
+// sb-session each hold this file; keep the copies identical.
 import { div } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
 import { openOverlay } from "herdr";
 
-// The chip: at most 22 px high inside the bar's 28 px row.
-export function chip(t, id, children, onClick) {
-  return h_flex().id(`${id}-root`).size_full().items_center().px(2)
-    .child(h_flex().id(id).h(22).px(8).gap(6).items_center().rounded(6)
-      .border(1).border_color(t.border).bg(t.surface).text_size(12).text_color(t.foreground)
-      .cursor_pointer().hover((s) => s.bg(t.hover))
-      .on_click(onClick)
+// The chip: at most 22 px high inside the bar's 28 px row, at the right end of its block, or at
+// the left end with `start`. Flat on the bar's chrome like the rail's buttons: a background only
+// under the pointer, and only when it has a popup to open (`onClick`).
+export function chip(t, id, children, onClick, start = false) {
+  return h_flex().id(`${id}-root`).size_full().min_w(0).items_center().when(!start, (el) => el.justify_end()).px(2)
+    .child(h_flex().id(id).h(22).min_w(0).px(8).gap(6).items_center().rounded(6)
+      .text_size(12).text_color(t.foreground)
+      .when(Boolean(onClick), (el) => el.cursor_pointer().hover((s) => s.bg(t.hover)).on_click(onClick))
       .children(children));
 }
 
