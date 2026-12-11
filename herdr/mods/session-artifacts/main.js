@@ -11,12 +11,16 @@
 // A click opens a target as a Ctrl-click in a terminal of the agent would: a file through the
 // file viewer of `mods/remote-links` (link.js, markdown.js and text.js are copies of that mod's
 // files), a loopback URL on another machine through the same viewer's URL rule, any other URL
-// in the browser of this machine. A right click opens a menu with Open and Pin or Unpin.
+// in the browser of this machine. A right click opens the menu actions.js lays out: for a file
+// Open, Open in default app, Show in folder, Copy path, Copy file and Pin or Unpin; for a URL
+// Open in browser, Copy link and Pin or Unpin. For a file on another machine, Open in default app,
+// Show in folder and Copy file are disabled. Copy path copies the path as the session sees it.
 //
 // With props `{ menu: true, ... }` the mod draws that menu as a popup.
 import { View, div, svg } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
 import { agents, checking, closeOverlay, exec, focused, layout, notify, openOverlay, props, setShared, shared, spaces, terminals, theme, window } from "herdr";
+import { copyFileCommand, menuItems, openCommand, revealCommands } from "./actions.js";
 import { READ, absolute, ago, display, emptyList, entriesOf, merge, newestFirst, parseRead, pinKey, sessionOf, togglePin } from "./artifacts.js";
 import { handleLink } from "./link.js";
 
@@ -52,13 +56,37 @@ function onScreen() {
   return walk(layout());
 }
 
-let opener = null;
+let mac = null;
+
+/** Whether this machine runs macOS. */
+async function onMac() {
+  if (mac === null) mac = (await exec("uname", ["-s"])).stdout.trim() === "Darwin";
+  return mac;
+}
+
+/** Runs `[command, ...args]` on this machine; throws when it exits non-zero. */
+async function run([command, ...args]) {
+  const r = await exec(command, args, { timeout: 10000 });
+  if (r.code !== 0) throw new Error(`${command}: ${r.stderr.trim() || `exit ${r.code}`}`);
+}
 
 /** Opens a URL in the browser of this machine. */
 async function browse(url) {
-  if (!opener) opener = (await exec("uname", ["-s"])).stdout.trim() === "Darwin" ? "open" : "xdg-open";
-  const r = await exec(opener, [url], { timeout: 10000 });
-  if (r.code !== 0) throw new Error(`${opener} ${url}: ${r.stderr.trim() || `exit ${r.code}`}`);
+  await run(openCommand(await onMac(), url));
+}
+
+/** Shows a file of this machine in the file manager through the first command of
+ *  revealCommands that succeeds. */
+async function reveal(path) {
+  const commands = revealCommands(await onMac(), path);
+  for (const [i, command] of commands.entries()) {
+    try {
+      await run(command);
+      return;
+    } catch (e) {
+      if (i === commands.length - 1) throw e;
+    }
+  }
 }
 
 /** Opens a target of the session `src` (`{ address, machine, home }`). */
@@ -193,7 +221,7 @@ export default class Artifacts extends View {
       })
       .on_click((_e, cx) => cx.spawn(async () => open(entry.target, src)))
       .on_mouse_down("right", () => openOverlay({
-        mod: MOD, kind: "popup", at: "pointer", width: 180, height: 84,
+        mod: MOD, kind: "popup", at: "pointer", width: 200, height: entry.kind === "url" ? 118 : 226,
         props: { menu: true, target: entry.target, key: this.sessionKey(), src: { ...src } },
       }))
       .child(svg(entry.kind === "url" ? `mods/${MOD}/globe.svg` : "mods/files/file.svg").size(14).flex_none().text_color(t.muted))
@@ -217,20 +245,38 @@ export default class Artifacts extends View {
     return div().flex_none().px(8).pt(8).pb(4).text_size(11).font_medium().text_color(t.muted).child(text);
   }
 
-  renderMenu(t) {
+  // Runs a menu entry. The popup stays until the entry is done: closing it first would cancel a
+  // remote copy.
+  async act(id, cx) {
     const { target, key, src, overlay } = this.menu;
-    const pinned = pinsOf(key).includes(target);
-    const item = (id, label, action) => div().id(id).h(30).px(10).flex().items_center().rounded(6).cursor_pointer()
-      .hover((s) => s.bg(t.hover)).on_click(action).child(label);
+    const path = absolute(target, src.home);
+    try {
+      if (id === "open") await open(target, src);
+      else if (id === "open-default") await run(openCommand(await onMac(), path));
+      else if (id === "show") await reveal(path);
+      else if (id === "copy-path") {
+        cx.write_to_clipboard(path);
+        notify({ title: "Copied", body: path, level: "success", timeout: 2000 });
+      } else if (id === "copy-file") {
+        await run(copyFileCommand(await onMac(), path));
+        notify({ title: "Copied file", body: path, level: "success", timeout: 2000 });
+      } else if (id === "pin") setShared(PINS, togglePin(shared(PINS), key, target));
+    } catch (e) {
+      notify({ title: "Artifacts", body: String(e?.message ?? e), level: "error" });
+    }
+    closeOverlay(overlay);
+  }
+
+  renderMenu(t) {
+    const { target, key, src } = this.menu;
+    const items = menuItems(target, { pinned: pinsOf(key).includes(target), machine: src.machine });
     return v_flex().id("menu").size_full().p(6).gap(2).text_size(13).text_color(t.foreground)
-      // The popup stays until the viewer answers: closing it first would cancel a remote copy.
-      .child(item("open", "Open", (_e, cx) => cx.spawn(async () => {
-        await open(target, src);
-        closeOverlay(overlay);
-      })))
-      .child(item("pin", pinned ? "Unpin" : "Pin", () => {
-        setShared(PINS, togglePin(shared(PINS), key, target));
-        closeOverlay(overlay);
+      .children(items.map((it, i) => {
+        if (it.separator) return div().id(`sep-${i}`).flex_none().mx(7).my(4).h(1).bg(t.border);
+        const el = div().id(it.id).h(30).flex_none().px(10).flex().items_center().rounded(6).child(it.label);
+        if (it.disabled) return el.text_color(t.dim).tooltip(it.tooltip);
+        return el.cursor_pointer().hover((s) => s.bg(t.hover))
+          .on_click((_e, cx) => cx.spawn(async (cx) => this.act(it.id, cx)));
       }));
   }
 
