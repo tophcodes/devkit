@@ -28,6 +28,10 @@
 #   at or below @ that trunk does not contain, then the workspace name.
 # - `herdr.touched`: the changes a session without `herdr.change` wrote a
 #   file in, under `openspec/changes/<name>/`, newest first, separated by ":".
+# - `claude.transcript`: the session's transcript file, the hook input's
+#   `transcript_path`. SessionStart and UserPromptSubmit set it when it
+#   differs from the label, so a resumed or cleared session moves it to the
+#   new file.
 #
 # Usage: claude-herdr-status <state> [kind], with the hook input on stdin.
 state="$1"
@@ -44,6 +48,7 @@ repo_of() {
 
 event="$(jq -r '.hook_event_name // empty' <<<"$input" 2>/dev/null || true)"
 tool="$(jq -r '.tool_name // empty' <<<"$input" 2>/dev/null || true)"
+transcript="$(jq -r '.transcript_path // empty' <<<"$input" 2>/dev/null || true)"
 folder=""
 file=""
 case "$event:$tool" in
@@ -107,6 +112,16 @@ if [ -n "$folder" ] && command -v hc >/dev/null; then
   fi
   hc label "$HC_TERMINAL_ID" "$@" >/dev/null 2>&1 || true
 fi
+
+case "$event" in
+  SessionStart | UserPromptSubmit)
+    if [ -n "$transcript" ] && command -v hc >/dev/null; then
+      labelled="$(hc get "$HC_TERMINAL_ID" --json 2>/dev/null | jq -r '.labels."claude.transcript" // empty' || true)"
+      [ "$labelled" = "$transcript" ] \
+        || hc label "$HC_TERMINAL_ID" "claude.transcript=$transcript" >/dev/null 2>&1 || true
+    fi
+    ;;
+esac
 
 pid="$PPID"
 tty=""
