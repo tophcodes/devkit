@@ -21,6 +21,9 @@ in {
   };
 
   config = {
+    # The file viewer (mods/remote-links) reads raster image sizes with `file`.
+    home.packages = [pkgs.file];
+
     home.file = lib.listToAttrs (map (path: {
         name = "${home}/${path}";
         value.source = config.lib.file.mkOutOfStoreSymlink "${cfg.checkout}/herdr/${path}";

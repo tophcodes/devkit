@@ -9,13 +9,18 @@ This folder mirrors the herdr-app home (`~/.config/herdr-app`):
 - `mods/explorer`, `mods/workbench-tabs`, `mods/workbench-pane`: its mods.
   `editor.js` exists in all three, because a mod cannot import from another
   mod's folder. Keep the three copies identical.
-- `mods/remote-links`: the layout's link handler. A Ctrl-click on a file or a
-  localhost URL in a terminal on another machine opens it on this one: the
-  file through herdr-core, the URL against that machine's tailnet hostname.
+- `mods/remote-links`: the layout's file viewer and link handler. A Ctrl-click
+  on a file in any terminal, on this machine or another one, opens an image or
+  a Markdown file in a dialog, with the Markdown file's relative images in
+  place, and any other file in the system viewer: `open` on macOS, `xdg-open`
+  elsewhere. herdr-core copies a remote file into `cache/remote-links/` in the
+  herdr-app home first and refuses one above 8 MiB. A Ctrl-click on a
+  localhost URL in a terminal on another machine opens it against that
+  machine's tailnet hostname.
 - `keys.json`: the `layout:workbench` section, merged into the herdr-app
   `keys.json`. herdr-app and Toph edit that file, so it stays a real file.
 
-A machine links the layout file and the three mod folders into its herdr-app
+A machine links the layout file and the four mod folders into its herdr-app
 home as symlinks to a devkit checkout, so an edit in the checkout reloads the
 running window. herdr-app writes `jsconfig.json` and `*.d.ts` into each mod
 folder; `.gitignore` keeps them out.
@@ -34,7 +39,7 @@ snapshot when the range ends below the working copy.
 
 herdr-app on macOS does not reload a mod when a file behind a linked folder
 changes. To work on the mods against such a machine, run
-`just herdr-sync <ssh-host>`: it copies the layout file and the three mod
+`just herdr-sync <ssh-host>`: it copies the layout file and the four mod
 folders into the remote herdr-app home over SSH on every change, and the
 running window there reloads. The copies replace the links on that machine;
 `ln -sfh` restores them afterwards.
