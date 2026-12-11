@@ -29,11 +29,60 @@ index 43166a2..6cb6328 100644
          if self.compositor.full_redraw {
              self.terminal.clear().expect("Cannot clear the terminal");
              self.compositor.full_redraw = false;
+diff --git a/helix-term/src/commands/typed.rs b/helix-term/src/commands/typed.rs
+index 2bd3648..0f835fb 100644
+--- a/helix-term/src/commands/typed.rs
++++ b/helix-term/src/commands/typed.rs
+@@ -230,6 +230,26 @@ fn force_buffer_close(
+     buffer_close_by_ids_impl(cx, &document_ids, true)
+ }
+ 
++/// `:buffer-close` for the herdr workbench, whose editor tab ends with helix:
++/// closing the last document with a path quits like `:quit`, which refuses
++/// while a remaining buffer is modified.
++fn herdr_buffer_close(
++    cx: &mut compositor::Context,
++    args: Args,
++    event: PromptEvent,
++) -> anyhow::Result<()> {
++    if event != PromptEvent::Validate {
++        return Ok(());
++    }
++
++    let document_ids = buffer_gather_paths_impl(cx.editor, args);
++    buffer_close_by_ids_impl(cx, &document_ids, false)?;
++    if !document_ids.is_empty() && cx.editor.documents().all(|doc| doc.path().is_none()) {
++        quit(cx, Args::default(), event)?;
++    }
++    Ok(())
++}
++
+ fn buffer_gather_others_impl(editor: &mut Editor, skip_visible: bool) -> Vec<DocumentId> {
+     if skip_visible {
+         let visible_document_ids = editor
+@@ -2759,6 +2779,17 @@ fn noop(_cx: &mut compositor::Context, _args: Args, _event: PromptEvent) -> anyh
+             ..Signature::DEFAULT
+         },
+     },
++    TypableCommand {
++        name: "herdr-buffer-close",
++        aliases: &[],
++        doc: "Close the given buffers; closing the last one with a path quits.",
++        fun: herdr_buffer_close,
++        completer: CommandCompleter::all(completers::buffer),
++        signature: Signature {
++            positionals: (0, None),
++            ..Signature::DEFAULT
++        },
++    },
+     TypableCommand {
+         name: "buffer-close!",
+         aliases: &["bc!", "bclose!"],
 diff --git a/helix-term/src/config.rs b/helix-term/src/config.rs
-index bcba8d8..e552558 100644
+index bcba8d8..dea3d8c 100644
 --- a/helix-term/src/config.rs
 +++ b/helix-term/src/config.rs
-@@ -122,10 +122,40 @@ pub fn load_default() -> Result<Config, ConfigLoadError> {
+@@ -122,10 +122,41 @@ pub fn load_default() -> Result<Config, ConfigLoadError> {
              fs::read_to_string(helix_loader::config_file()).map_err(ConfigLoadError::Error);
          let local_config = fs::read_to_string(helix_loader::workspace_config_file())
              .map_err(ConfigLoadError::Error);
@@ -58,14 +107,15 @@ index bcba8d8..e552558 100644
 +/// - A-F9 diffs the current document against the file named in
 +///   `$HERDR_OPEN.base-file`.
 +/// - A-F8 closes the buffer of the path in `$HERDR_OPEN.close`; a modified one
-+///   stays open with buffer-close's error.
++///   stays open with buffer-close's error. Closing the last buffer with a path
++///   quits helix, unless a remaining buffer is modified.
 +const HERDR_KEYS: &str = r#"
 +[normal]
 +A-F12 = ":open %sh{sh -c 'cat \"$HERDR_OPEN\"'}"
 +A-F11 = ":theme herdr"
 +A-F10 = ":diff-base %sh{sh -c 'cat \"$HERDR_OPEN.base\" 2>/dev/null; true'}"
 +A-F9 = ":diff-base-file %sh{sh -c 'cat \"$HERDR_OPEN.base-file\"'}"
-+A-F8 = ":buffer-close %sh{sh -c 'cat \"$HERDR_OPEN.close\"'}"
++A-F8 = ":herdr-buffer-close %sh{sh -c 'cat \"$HERDR_OPEN.close\"'}"
 +"#;
 +
 +fn herdr_keys() -> HashMap<Mode, KeyTrie> {
@@ -75,7 +125,7 @@ index bcba8d8..e552558 100644
  #[cfg(test)]
  mod tests {
      use super::*;
-@@ -174,6 +204,28 @@ fn parsing_keymaps_config_file() {
+@@ -174,6 +205,28 @@ fn parsing_keymaps_config_file() {
          );
      }
  
@@ -212,3 +262,98 @@ index 75b6747..e72fe36 100644
  pub mod job;
  pub mod keymap;
  pub mod ui;
+diff --git a/helix-term/tests/test/commands.rs b/helix-term/tests/test/commands.rs
+index 20e8ac9..c923a58 100644
+--- a/helix-term/tests/test/commands.rs
++++ b/helix-term/tests/test/commands.rs
+@@ -2,6 +2,7 @@
+ 
+ use super::*;
+ 
++mod herdr;
+ mod insert;
+ mod movement;
+ mod write;
+diff --git a/helix-term/tests/test/commands/herdr.rs b/helix-term/tests/test/commands/herdr.rs
+new file mode 100644
+index 0000000..918eeb1
+--- /dev/null
++++ b/helix-term/tests/test/commands/herdr.rs
+@@ -0,0 +1,77 @@
++use helix_stdx::path;
++
++use super::*;
++
++/// The keys that run `:herdr-buffer-close` on the file.
++fn close(file: &tempfile::NamedTempFile) -> String {
++    let path = path::normalize(file.path());
++    format!(":herdr<minus>buffer<minus>close {}<ret>", path.display())
++}
++
++#[tokio::test(flavor = "multi_thread")]
++async fn closing_the_last_file_quits() -> anyhow::Result<()> {
++    let (a, b) = (
++        tempfile::NamedTempFile::new()?,
++        tempfile::NamedTempFile::new()?,
++    );
++    let mut app = helpers::AppBuilder::new()
++        .with_file(a.path(), None)
++        .with_file(b.path(), None)
++        .build()?;
++    let (close_a, close_b) = (close(&a), close(&b));
++
++    test_key_sequences(
++        &mut app,
++        vec![
++            (
++                Some(&close_a),
++                Some(&|app| {
++                    assert_eq!(1, app.editor.documents().count());
++                    assert!(!app.editor.is_err());
++                }),
++            ),
++            (Some(&close_b), None),
++        ],
++        true,
++    )
++    .await
++}
++
++#[tokio::test(flavor = "multi_thread")]
++async fn a_modified_scratch_buffer_keeps_helix_open() -> anyhow::Result<()> {
++    let file = tempfile::NamedTempFile::new()?;
++    let mut app = helpers::AppBuilder::new()
++        .with_file(file.path(), None)
++        .build()?;
++
++    test_key_sequence(
++        &mut app,
++        Some(&format!(":new<ret>ihello<esc>{}", close(&file))),
++        Some(&|app| {
++            assert_eq!(1, app.editor.documents().count());
++            assert!(app.editor.is_err());
++        }),
++        false,
++    )
++    .await
++}
++
++#[tokio::test(flavor = "multi_thread")]
++async fn a_modified_last_file_stays_open() -> anyhow::Result<()> {
++    let file = tempfile::NamedTempFile::new()?;
++    let mut app = helpers::AppBuilder::new()
++        .with_file(file.path(), None)
++        .build()?;
++
++    test_key_sequence(
++        &mut app,
++        Some(&format!("ihello<esc>{}", close(&file))),
++        Some(&|app| {
++            let doc = app.editor.documents().next().unwrap();
++            assert_eq!(Some(&path::normalize(file.path())), doc.path());
++            assert!(app.editor.is_err());
++        }),
++        false,
++    )
++    .await
++}

@@ -8,7 +8,9 @@
 # - When HERDR_OPEN is set, which only the workbench mods do when they start
 #   hx, A-F12, A-F11, A-F10, A-F9 and A-F8 run the commands the mods press them
 #   for. These bindings merge after the user and workspace configs, so neither
-#   can shadow them; outside the workbench the keys stay unbound.
+#   can shadow them; outside the workbench the keys stay unbound. A-F8 runs
+#   `:herdr-buffer-close`, which quits helix when it closes the last document
+#   with a path and no remaining buffer is modified.
 # - When HERDR_OPEN is set, hx writes its open buffers to `$HERDR_OPEN.buffers`
 #   whenever they or the focused one change, as JSON
 #   `{"current": <path or null>, "buffers": [<path>, …]}` in buffer order.
