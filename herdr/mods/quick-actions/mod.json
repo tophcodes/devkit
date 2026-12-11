@@ -1,0 +1,8 @@
+{
+  "place": "none",
+  "title": "Quick actions",
+  "overlay": { "kind": "dialog", "width": 540 },
+  "palette": [
+    { "title": "Quick actions", "command": "mod.open", "args": { "name": "quick-actions" }, "words": "commands scripts jobs run" }
+  ]
+}

@@ -32,3 +32,12 @@ Licensed under the MIT License; the full text is in LICENSES/MIT.txt.
   (mods/flockbook/top.js).
 - The function `onScreen` in mods/jj-history/rows.js is adapted from `onPath`
   in the `state.js` of its herdr-app mod.
+
+Quick Actions (https://github.com/dougcunha/herdr-mods), as included in
+herdr-powertools
+Copyright (c) 2026 Douglas Cunha
+Licensed under the MIT License; the full text is in
+LICENSES/MIT-quick-actions.txt.
+
+- mods/quick-actions/*.js are modified from its quick-actions mod, and
+  mods/quick-actions/*.svg are its icons.
