@@ -1,8 +1,20 @@
-# Home Manager module with the Claude Code setup shared across machines: the
-# plugins, skills, commands and rules this repository ships, the CLIs they
-# call, and the status line. Importing it installs all of them;
-# `devkit.claude.plugins.<name>.enable = false` turns a single plugin off,
+# Home Manager module with the Claude Code setup shared across machines. Each
+# directory under claude/ is a feature: its feature.nix names the skills,
+# commands, hooks and rules it brings, and the CLIs they call. The enabled
+# features' skills, commands and hooks become the one plugin `devkit`, so they
+# appear as `devkit:<name>`. Plugins cannot carry rules, so those are linked to
+# ~/.claude/rules/devkit/<feature> instead.
+#
+# `devkit.claude.features.<name>.enable = false` turns a single feature off,
 # `devkit.claude.statusline.enable = false` the status line.
+#
+# A feature.nix takes {pkgs, packages} and returns any of:
+#   skills, commands, rules  directories
+#   hooks                    the shape of hooks.json, with `script` (a shell
+#                            file) in place of `type` and `command`
+#   runtimeInputs            what the hook scripts find on PATH
+#   packages                 CLIs installed with the feature
+#   sessionVariables         environment the feature needs
 {localInputs}: {
   config,
   lib,
@@ -13,24 +25,83 @@
   packages = localInputs.self.packages.${pkgs.stdenv.hostPlatform.system};
   cfg = config.devkit.claude;
 
-  # name -> the CLIs the plugin calls, installed with it.
-  plugins = {
-    jj-guard = [];
-    prose-guard = [packages.prose-check];
-  };
+  featureDir = src + "/claude";
+  features = lib.mapAttrs (name: _: import (featureDir + "/${name}/feature.nix") {inherit pkgs packages;}) (
+    lib.filterAttrs (_: type: type == "directory") (builtins.readDir featureDir)
+  );
+  enabled = lib.filterAttrs (name: _: cfg.features.${name}.enable) features;
 
-  enabled = lib.filterAttrs (name: _: cfg.plugins.${name}.enable) plugins;
+  # writeShellApplication writes its own shebang above the text.
+  withoutShebang = text: let
+    lines = lib.splitString "\n" text;
+  in
+    if lib.hasPrefix "#!" (lib.head lines)
+    then lib.concatStringsSep "\n" (lib.tail lines)
+    else text;
+
+  # A hook script becomes a writeShellApplication with the feature's
+  # runtimeInputs; the build fails on a shellcheck finding. An empty `args`
+  # makes Claude Code run the command directly, without a shell in between.
+  hookEntry = feature: entry: let
+    bin = lib.removeSuffix ".sh" (baseNameOf entry.script);
+    app = pkgs.writeShellApplication {
+      name = bin;
+      runtimeInputs = feature.runtimeInputs or [];
+      # The hook scripts set these themselves and leave errexit off.
+      bashOptions = ["nounset" "pipefail"];
+      text = withoutShebang (builtins.readFile entry.script);
+    };
+  in
+    {
+      type = "command";
+      command = "${app}/bin/${bin}";
+      args = [];
+    }
+    // removeAttrs entry ["script"];
+
+  featureHooks = feature: lib.mapAttrs (_: map (group: group // {hooks = map (hookEntry feature) group.hooks;})) (feature.hooks or {});
+  hooks = lib.zipAttrsWith (_: lib.concatLists) (map featureHooks (lib.attrValues enabled));
+
+  json = pkgs.formats.json {};
+
+  # Copies every entry of each feature's <kind> directory into $out/<kind>, and
+  # fails when two features bring an entry of the same name.
+  collect = kind: let
+    dirs = lib.concatMap (f: lib.optional (f ? ${kind}) f.${kind}) (lib.attrValues enabled);
+  in
+    lib.concatMapStrings (dir: ''
+      for entry in ${dir}/*; do
+        target=$out/${kind}/$(basename "$entry")
+        if [[ -e $target ]]; then
+          echo "two devkit features bring ${kind}/$(basename "$entry")" >&2
+          exit 1
+        fi
+        cp -r "$entry" "$target"
+      done
+    '')
+    dirs;
+
+  plugin = pkgs.runCommand "claude-devkit" {} ''
+    mkdir -p $out/.claude-plugin $out/hooks $out/skills $out/commands
+    cp ${json.generate "plugin.json" {
+      name = "devkit";
+      description = "Toph's shared Claude Code setup: skills, commands and hooks.";
+    }} $out/.claude-plugin/plugin.json
+    cp ${json.generate "hooks.json" {inherit hooks;}} $out/hooks/hooks.json
+    ${collect "skills"}
+    ${collect "commands"}
+  '';
 in {
   options.devkit.claude = {
-    plugins =
+    features =
       lib.mapAttrs (name: _: {
         enable = lib.mkOption {
           type = lib.types.bool;
           default = true;
-          description = "Whether to install devkit's ${name} plugin.";
+          description = "Whether to install devkit's ${name} feature.";
         };
       })
-      plugins;
+      features;
 
     statusline.enable = lib.mkOption {
       type = lib.types.bool;
@@ -60,26 +131,16 @@ in {
 
     programs.claude-code = {
       enable = true;
-      plugins = lib.mapAttrs (name: _: packages."claude-${name}") enabled;
-      # Reading the openspec-skills output is import-from-derivation: evaluation
-      # builds it first. It keeps the skill names in step with openspec without
-      # a list here to maintain.
-      skills =
-        lib.mapAttrs (name: _: src + "/skills/${name}") (builtins.readDir (src + "/skills"))
-        // lib.mapAttrs (name: _: "${packages.openspec-skills}/${name}") (builtins.readDir packages.openspec-skills);
-      commandsDir = src + "/commands";
+      plugins.devkit = plugin;
     };
 
-    # A subdirectory, so a machine keeps rules of its own next to these: Claude
-    # Code reads rules/ recursively.
-    home.file.".claude/rules/devkit".source = src + "/rules";
+    # A subdirectory per feature, so a machine keeps rules of its own next to
+    # these: Claude Code reads rules/ recursively.
+    home.file = lib.mapAttrs' (name: f: lib.nameValuePair ".claude/rules/devkit/${name}" {source = f.rules;}) (
+      lib.filterAttrs (_: f: f ? rules) enabled
+    );
 
-    # The skills call prose-check too, prose-review among them, and the openspec
-    # skills call openspec. pt is how a session runs a command that prompts on
-    # a terminal.
-    home.packages = [packages.prose-check packages.pt packages.openspec] ++ lib.concatLists (lib.attrValues enabled);
-
-    # OpenSpec reports usage to its authors unless this is set.
-    home.sessionVariables.OPENSPEC_TELEMETRY = "0";
+    home.packages = lib.concatMap (f: f.packages or []) (lib.attrValues enabled);
+    home.sessionVariables = lib.mkMerge (map (f: f.sessionVariables or {}) (lib.attrValues enabled));
   };
 }

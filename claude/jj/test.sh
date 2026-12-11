@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Tests for the jj-guard hook. Run: bash packages/claude-jj-guard/test.sh
+# Tests for the jj-guard hook. Run: bash claude/jj/test.sh
 set -uo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"

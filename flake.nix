@@ -46,8 +46,6 @@
 
       flake = {
         flakeModules.default = devkitModule;
-        # Builds a Claude Code plugin; `mkClaudePlugin pkgs {name, src, runtimeInputs}`.
-        lib.mkClaudePlugin = import ./lib/mk-claude-plugin.nix;
         modules.homeManager.claude = flake-parts-lib.importApply ./modules/claude.nix {localInputs = inputs;};
         # Links the herdr workbench from a devkit checkout; see herdr/README.md.
         modules.homeManager.herdr = ./modules/herdr.nix;
@@ -67,9 +65,7 @@
         system,
         ...
       }: {
-        packages = let
-          mkClaudePlugin = import ./lib/mk-claude-plugin.nix pkgs;
-        in rec {
+        packages = rec {
           prose-check = pkgs.callPackage ./packages/prose-check/package.nix {};
           jj-where = pkgs.callPackage ./packages/jj-where/package.nix {};
           claude-statusline = pkgs.callPackage ./packages/claude-statusline/package.nix {inherit jj-where;};
@@ -80,8 +76,6 @@
           # The CLI the openspec skills call, at the version they were generated from.
           inherit (pkgs) openspec;
           inherit ((pkgs.extend self.overlays.helix)) helix;
-          claude-jj-guard = pkgs.callPackage ./packages/claude-jj-guard/package.nix {inherit mkClaudePlugin;};
-          claude-prose-guard = pkgs.callPackage ./packages/claude-prose-guard/package.nix {inherit mkClaudePlugin prose-check;};
         };
         # The style rules quote the phrases they forbid.
         devkit.fixtures = ["**/testdata/**" "packages/prose-check/styles/**"];
