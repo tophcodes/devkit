@@ -14,6 +14,17 @@ export function hostGroups(spaceList, machineList) {
   }));
 }
 
+/** The agents' addresses in the sidebar's order: by host and space as `groups` lists them, then
+ *  in `agents()` order, which follows tab and pane. Agents of a space no group lists come last. */
+export function agentOrder(groups, agentList) {
+  const rank = new Map(groups.flatMap((g) => g.spaces).map((s, i) => [s.id, i]));
+  const at = (a) => rank.get(a.space) ?? rank.size;
+  return agentList
+    .map((a, i) => ({ a, i }))
+    .sort((x, y) => at(x.a) - at(y.a) || x.i - y.i)
+    .map(({ a }) => a.address);
+}
+
 /** The panes of a tab, in `panes()` order: the first is the tab's agent. */
 export const tabPanes = (paneList, tabId) => paneList.filter((p) => p.tab === tabId);
 

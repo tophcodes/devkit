@@ -2,7 +2,8 @@
 // - "head": the sidebar's title row with the new-space button; its block drags the window.
 // - "tree": each host, under it its spaces, under each space its tabs, under each tab its panes.
 //   A click shows that space, tab or pane. A space row's "+" starts a tab with an agent in its
-//   first pane; a host row's "+" opens the picker for that host.
+//   first pane; a host row's "+" opens the picker for that host. The tree publishes the agents in
+//   its order with setAgentOrder, so agent.next and agent.prev walk host, space and tab.
 // - "picker": the new-space dialog (props `machine`): recent spaces and a path input. Enter or a
 //   click on an entry opens a space there; Enter with nothing picked opens the typed path, and an
 //   empty path the host's home folder.
@@ -11,8 +12,8 @@
 // the tree adds the folders of the open spaces every 10 seconds, the picker the folder it opens.
 import { View, div } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input } from "gpui-base";
-import { spaces, machines, panes, theme, run, props, shared, setShared, openOverlay, closeOverlay, exec, home, window, layout, settings, checking } from "herdr";
-import { hostGroups, tabPanes, mergeRecent, filterRecent, resolvePath } from "./tree.js";
+import { agents, spaces, machines, panes, setAgentOrder, theme, run, props, shared, setShared, openOverlay, closeOverlay, exec, home, window, layout, settings, checking } from "herdr";
+import { hostGroups, agentOrder, tabPanes, mergeRecent, filterRecent, resolvePath } from "./tree.js";
 
 const RECENT = "wb-sidebar.recent";
 const AGENT = ["claude"];
@@ -101,9 +102,11 @@ class Tree {
         .child(plus(`space-new-${group.machine ?? "here"}`, () => openPicker(group.machine))),
       ...group.spaces.flatMap(spaceRows),
     ];
+    const groups = hostGroups(spaces(), machines());
+    setAgentOrder(agentOrder(groups, agents()));
     return v_flex().id("root").size_full().min_h(0).bg(t.chrome)
       .child(v_flex().id("hosts").flex_1().min_h(0).px(6).pb(8).overflow_y_scrollbar()
-        .children(hostGroups(spaces(), machines()).flatMap(hostRows)));
+        .children(groups.flatMap(hostRows)));
   }
 }
 

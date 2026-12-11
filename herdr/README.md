@@ -15,6 +15,8 @@ runs along the bottom. This folder mirrors the herdr-app home
   it against herdr-app's layout rules and the slots the mods expect, because
   herdr-app validates a layout only in a running window.
 - `mods/wb-sidebar`: the sidebar's title row, host tree and new-space picker.
+  The tree publishes the order `agent.next` and `agent.prev` follow: by host,
+  space and tab, as it lists them. No other mod sets that order.
   `mods/wb-topbar`: the bar with the Agent | Board switch.
   `mods/cockpit-tasks`, `mods/cockpit-switch`: the tasks block and the
   Files | History switch of the cockpit column.

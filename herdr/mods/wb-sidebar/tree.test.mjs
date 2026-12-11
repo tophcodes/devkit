@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { hostGroups, tabPanes, mergeRecent, filterRecent, resolvePath } from "./tree.js";
+import { hostGroups, agentOrder, tabPanes, mergeRecent, filterRecent, resolvePath } from "./tree.js";
 
 test("spaces group under their host, this computer first", () => {
   const spaces = [
@@ -39,4 +39,18 @@ test("an empty path is the home folder", () => {
   assert.equal(resolvePath("  ~ ", "/home/toph"), "/home/toph");
   assert.equal(resolvePath("~/code", "/home/toph/"), "/home/toph/code");
   assert.equal(resolvePath("/srv", "/home/toph"), "/srv");
+});
+
+test("agents follow the sidebar: host, then space, then tab", () => {
+  const groups = hostGroups(
+    [{ id: "fram/b", machine: "fram" }, { id: "a", machine: null }],
+    [{ name: null, layout: "ready" }, { name: "fram", layout: "ready" }],
+  );
+  const agents = [
+    { address: "fram/t1", space: "fram/b" },
+    { address: "t2", space: "a" },
+    { address: "t3", space: "a" },
+    { address: "x/t4", space: "gone" },
+  ];
+  assert.deepEqual(agentOrder(groups, agents), ["t2", "t3", "fram/t1", "x/t4"]);
 });
