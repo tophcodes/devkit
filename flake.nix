@@ -78,7 +78,7 @@
           inherit ((pkgs.extend self.overlays.helix)) helix;
         };
         # The style rules quote the phrases they forbid.
-        devkit.fixtures = ["**/testdata/**" "packages/prose-check/styles/**"];
+        devkit.fixtures = ["**/testdata/**" "packages/prose-check/styles/**" "herdr/mods/agent-chat/fixtures/*.jsonl"];
 
         checks.template-python =
           pkgs.linkFarmFromDrvs "template-python"

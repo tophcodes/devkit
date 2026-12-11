@@ -2,8 +2,8 @@
 
 ## 1. Protocol probe
 
-- [ ] 1.1 Run `claude -p --input-format stream-json --output-format stream-json --permission-prompts host` by hand, send two user messages and answer one permission prompt on stdin; verify by keeping the captured event stream as a fixture under `herdr/mods/agent-chat/fixtures/`
-- [ ] 1.2 Record the Claude Code version the fixture comes from in the fixture's folder; verify the version string is present
+- [x] 1.1 Run `claude -p --input-format stream-json --output-format stream-json --permission-prompts host` by hand, send two user messages and answer one permission prompt on stdin; verify by keeping the captured event stream as a fixture under `herdr/mods/agent-chat/fixtures/`
+- [x] 1.2 Record the Claude Code version the fixture comes from in the fixture's folder; verify the version string is present
 
 ## 2. Session in a terminal
 

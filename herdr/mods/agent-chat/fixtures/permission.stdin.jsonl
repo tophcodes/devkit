@@ -1,0 +1,2 @@
+{"type":"user","message":{"role":"user","content":"Use the Write tool to create hello.txt in the current directory containing the single line: hi. Afterwards reply with the single word: done"},"parent_tool_use_id":null,"session_id":""}
+{"type":"control_response","response":{"subtype":"success","request_id":"a26ba80b-2d13-46f3-8042-121a505d9544","response":{"behavior":"allow","updatedInput":{"file_path":"/home/user/probe/work/hello.txt","content":"hi\n"}}}}
