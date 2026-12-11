@@ -9,6 +9,6 @@
 }:
 pkgs.writeShellApplication {
   name = "claude-statusline";
-  runtimeInputs = [pkgs.jq pkgs.git pkgs.gnused pkgs.gnugrep jj-where];
+  runtimeInputs = [pkgs.coreutils pkgs.jq pkgs.git pkgs.gnused pkgs.gnugrep jj-where];
   text = builtins.readFile ./statusline.sh;
 }

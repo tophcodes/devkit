@@ -2,7 +2,7 @@
 
 ## 1. Labels
 
-- [ ] 1.1 Make `claude-statusline` set `claude.context` and `claude.limits` when a value changed; verify with `hc get <t> --json` in a running session
+- [x] 1.1 Make `claude-statusline` set `claude.context` and `claude.limits` when a value changed; verify with `hc get <t> --json` in a running session
 
 ## 2. Bar and segments
 
