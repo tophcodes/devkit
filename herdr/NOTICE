@@ -12,6 +12,10 @@ LICENSES/Apache-2.0.txt.
   go-to-file mod.
 - mods/explorer/lanes.js is a modified copy of the `lanes.js` of its git-panel
   mod.
+- mods/diff-view/wrap.js and mods/diff-view/syntax.js are copies of the files
+  of the same name in its git-diff mod; mods/diff-view/diff.js and
+  mods/diff-view/wrap.test.mjs are modified copies of `diff.js` and
+  `wrap.test.mjs` there.
 
 The NOTICE file of herdr-powertools carries this attribution for these files:
 
