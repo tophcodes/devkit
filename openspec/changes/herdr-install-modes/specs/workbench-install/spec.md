@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: Install mode
-The Home Manager module `herdr` SHALL offer the option `devkit.herdr.mode` with the values `dev` and `store`. Both modes SHALL install the same paths under `~/.config/herdr-app`: the workbench layout and every mod the module lists.
+The Home Manager module `herdr` SHALL offer the option `devkit.herdr.mode` with the values `dev` and `store`, defaulting to `store`. Switching it SHALL NOT restart herdr-app. Both modes SHALL install the same paths under `~/.config/herdr-app`: the workbench layout and every mod the module lists.
 
 #### Scenario: Switching the mode
 - **WHEN** a host changes `devkit.herdr.mode` from `dev` to `store` and switches Home Manager

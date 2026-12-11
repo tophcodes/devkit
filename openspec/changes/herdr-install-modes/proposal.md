@@ -6,6 +6,7 @@ The Home Manager module `herdr` links the workbench's layout and mods out of the
 
 - A new option `devkit.herdr.mode` selects how the module installs the workbench: `dev` links into the checkout as today, `store` installs the layout and mods from the Nix store at the pinned devkit revision.
 - `devkit.herdr.checkout` applies in `dev` mode only.
+- `store` is the default; endurance, where the workbench is developed, sets `dev`.
 - Both modes install the same set of paths, so switching the mode changes where the files come from and nothing else.
 
 ## Capabilities

@@ -17,10 +17,8 @@
 ## Risks / Trade-offs
 
 - Store mode has no hot reload: an edit to a mod needs a commit, a lock bump and a switch. → Hosts that develop the workbench stay on `dev`.
-- herdr-app loads a mod folder that appears after the window started only after a window restart; a mode switch replaces every link at once. → A switch between modes is followed by a window restart (see open questions).
+- herdr-app loads a mod folder that appears after the window started only after a window restart, and activation does not restart it. → The README says that a newly listed mod needs a window restart in either mode.
 
-## Open Questions
-
-- Which mode is the default.
-- Whether a mode switch should restart the herdr window, or only print that it needs one.
-- How `herdr-sync` (rsync of the mods to a remote herdr-app such as vasa) relates to the modes: keep it as a dev tool, or let store mode drive it from the pinned revision.
+- **`store` is the default.** A host runs the pinned revision unless it opts into `dev`.
+- **A mode switch starts nothing.** Activation neither restarts nor signals herdr-app.
+- **`herdr-sync` stays a dev tool.** It rsyncs a checkout's mods to a remote herdr-app and does not depend on the mode.
