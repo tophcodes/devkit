@@ -10,7 +10,7 @@ dev:
 herdr-sync target="vasa":
     watchexec -n -w herdr/mods -w herdr/layouts -- \
         rsync -aR --no-group --delete --exclude jsconfig.json --exclude '*.d.ts' \
-        herdr/./mods/explorer herdr/./mods/workbench-tabs herdr/./mods/workbench-pane \
+        herdr/./mods/explorer herdr/./mods/workbench-tabs herdr/./mods/workbench-pane herdr/./mods/remote-links \
         herdr/./layouts/workbench.json {{ target }}:.config/herdr-app/
 
 # build every template and check this repository
