@@ -27,3 +27,7 @@ export const OPEN_INDENT = 12;
 // Rows of one fixed height: a line of state ("The session ended.") and a permission card.
 export const STATUS_H = 34;
 export const CARD_ROW_H = 44;
+
+// An image under a row's content: a box IMAGE_H high that the image fits in, IMAGE_GAP above it.
+export const IMAGE_H = 240;
+export const IMAGE_GAP = 8;

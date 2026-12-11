@@ -86,6 +86,14 @@ export async function localPath(machine, path) {
   return machine ? (await copyIn(machine, [file.path])).local(file.path) : file.path;
 }
 
+// The file at an absolute path on the machine (null: this one), copied into the cache, as the path
+// relative to the herdr-app home that image() takes. A local file gets copied too: image() draws
+// files under the herdr-app home only.
+export async function cachedImage(machine, path) {
+  const file = await copyable(machine, path);
+  return (await copyIn(machine, [file.path])).src(file.path);
+}
+
 async function showMarkdown(machine, path, where) {
   const text = await readTextFile(path, { on: machine });
   if (text === null) throw new Error(`${where} could not be read`);

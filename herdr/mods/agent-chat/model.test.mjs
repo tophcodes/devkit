@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { emptyChat, applyEvent, applyLine, markSent, unmarkSent, toolSummary, toolDetail, answerPrompt, openPrompts } from "./model.js";
+import { emptyChat, applyEvent, applyLine, markSent, unmarkSent, toolSummary, toolDetail, answerPrompt, openPrompts, imagePaths, MAX_IMAGES } from "./model.js";
 import { rowHeight } from "./estimate.js";
 
 const fixture = (name) => readFileSync(new URL(`./fixtures/${name}`, import.meta.url), "utf8").split("\n").filter(Boolean);
@@ -197,4 +197,18 @@ test("context: the answer to the context request, without its grid", () => {
   assert.equal(chat.context.categories[0].name, "System prompt");
   assert.equal(chat.context.gridRows, undefined);
   assert.equal(typeof chat.context.totalTokens, "number");
+});
+
+test("images: absolute paths in a message and images a tool reads", () => {
+  assert.deepEqual(imagePaths({ k: "assistant", text: "Saved `/tmp/shot.png` and /tmp/b.JPG, not /tmp/c.txt or shot.png; /tmp/shot.png again." }),
+    ["/tmp/shot.png", "/tmp/b.JPG"]);
+  assert.deepEqual(imagePaths({ k: "assistant", text: "See /tmp/a.png", streaming: true }), []);
+  assert.deepEqual(imagePaths({ k: "tool", name: "Read", input: { file_path: "/srv/x.webp" } }), ["/srv/x.webp"]);
+  assert.deepEqual(imagePaths({ k: "tool", name: "Bash", input: { command: "cp /a.png /b.png" } }), []);
+  assert.equal(imagePaths({ k: "user", text: Array.from({ length: 9 }, (_v, i) => `/i${i}.png`).join(" ") }).length, MAX_IMAGES);
+});
+
+test("images: a row with an image is taller", () => {
+  const row = { k: "assistant", text: "See /tmp/a.png", rev: 0 };
+  assert.ok(rowHeight(row, 600) > rowHeight({ ...row, text: "See nothing" }, 600));
 });

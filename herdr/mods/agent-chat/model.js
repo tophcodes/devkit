@@ -263,6 +263,21 @@ export function toolSummary(row, cwd = null) {
   return value.trim().includes("\n") ? `${line.trim()} …` : line.trim();
 }
 
+// The images a row shows under its content, at most MAX_IMAGES: the absolute paths of image files
+// in a message's text, once each, and the image a Read call reads. A streaming message shows none
+// until its text is whole, so a path is never taken while it is half written.
+export const MAX_IMAGES = 4;
+const IMAGE_FILE = /\.(png|jpe?g|gif|webp|svg)$/i;
+const IMAGE_PATH = /(?<![\w.~/-])\/[^\s`'"()<>[\]]+\.(?:png|jpe?g|gif|webp|svg)(?![\w])/gi;
+export function imagePaths(row) {
+  if (row.k === "tool") {
+    const p = row.input?.file_path;
+    return row.name === "Read" && typeof p === "string" && p.startsWith("/") && IMAGE_FILE.test(p) ? [p] : [];
+  }
+  if ((row.k !== "user" && row.k !== "assistant") || row.streaming || !row.text) return [];
+  return [...new Set(row.text.match(IMAGE_PATH) ?? [])].slice(0, MAX_IMAGES);
+}
+
 // The longest result text an open tool row shows.
 export const RESULT_MAX = 4000;
 

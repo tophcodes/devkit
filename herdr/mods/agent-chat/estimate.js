@@ -10,8 +10,8 @@
 // letters are counted per character a little wide, and END_PAD px go on the end.
 // No percentage on top: on a long pasted message 8% of the height was many lines of empty space.
 import { splitBlocks, tableCells } from "./blocks.js";
-import { ROW_PAD_Y, BUBBLE_PAD_Y, bubbleTextWidth, CHIP_ROW, CHIP_GAP, OPEN_INDENT, STATUS_H, CARD_ROW_H } from "./metrics.js";
-import { toolDetail } from "./model.js";
+import { ROW_PAD_Y, BUBBLE_PAD_Y, bubbleTextWidth, CHIP_ROW, CHIP_GAP, OPEN_INDENT, STATUS_H, CARD_ROW_H, IMAGE_H, IMAGE_GAP } from "./metrics.js";
+import { toolDetail, imagePaths } from "./model.js";
 
 export const READ_W = 760;  // the reading column's width at most
 export const GUTTER = 24;   // each side of the column
@@ -252,8 +252,12 @@ export const columnWidth = (paneWidth) => Math.max(240, Math.min(READ_W, (paneWi
 
 
 // The height of a row of the conversation (model.js). `open`: a tool row shows its input and result.
-// The sizes are the drawing's (metrics.js).
+// The sizes are the drawing's (metrics.js). Each image adds its box under the content.
 export function rowHeight(row, width, open = false, zoom = 1) {
+  return contentHeight(row, width, open, zoom) + imagePaths(row).length * (IMAGE_H + IMAGE_GAP);
+}
+
+function contentHeight(row, width, open, zoom) {
   switch (row.k) {
     case "user":
       return markdownHeight(row.text || "", bubbleTextWidth(width), null, 1, zoom) + 2 * BUBBLE_PAD_Y + 2 * ROW_PAD_Y;

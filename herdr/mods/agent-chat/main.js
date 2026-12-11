@@ -13,15 +13,16 @@
 //
 // The session runs relay.sh in a herdr-core terminal on the space's machine (session.js). The view
 // reads its stdout from a file there with a long-polling `exec` and writes its stdin through a pipe.
-import { View, div } from "gpui-kit";
+import { View, div, image } from "gpui-kit";
 import { v_flex, h_flex, Scrollbar, v_virtual_list, VirtualListScrollHandle } from "gpui-base";
 import { theme, props, focused, spaces, terminals, checking, settings, exec, hc, run, appHome, readTextFile, nextCommand, setShared } from "herdr";
-import { emptyChat, applyLine, markSent, unmarkSent, toolSummary, toolDetail, openPrompts, answerPrompt } from "./model.js";
+import { emptyChat, applyLine, markSent, unmarkSent, toolSummary, toolDetail, openPrompts, answerPrompt, imagePaths } from "./model.js";
 import { READ, WRITE, SESSION_LABEL, DIR_LABEL, runArgs, takeLines, userMessage, promptAnswer, contextRequest, contextRequestId, qualify, sessionKey, sessionDir } from "./session.js";
 import { GUTTER, columnWidth, rowHeight } from "./estimate.js";
-import { ROW_PAD_Y, BUBBLE_PAD_X, BUBBLE_PAD_Y, bubbleWidth, bubbleTextWidth, CHIP_H, CHIP_PAD_Y, CHIP_GAP, OPEN_INDENT, STATUS_H, CARD_ROW_H } from "./metrics.js";
+import { ROW_PAD_Y, BUBBLE_PAD_X, BUBBLE_PAD_Y, bubbleWidth, bubbleTextWidth, CHIP_H, CHIP_PAD_Y, CHIP_GAP, OPEN_INDENT, STATUS_H, CARD_ROW_H, IMAGE_H, IMAGE_GAP } from "./metrics.js";
 import { markdownView } from "./mdblocks.js";
 import { Composer } from "./composer.js";
+import { cachedImage } from "./link.js";
 
 const SPINNER = ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"];
 const appZoom = () => { const z = Number(settings()?.zoom); return z > 0 ? z : 1; };
@@ -34,6 +35,8 @@ export default class AgentChat extends View {
     this.scroll = VirtualListScrollHandle.new();
     this.open = new Set();
     this.heights = new WeakMap();
+    // Image path → { loading } , { src } or { error }.
+    this.images = new Map();
     this.width = 0;
     this.follow = true;
     this.offset = 0;
@@ -58,6 +61,7 @@ export default class AgentChat extends View {
     const text = await readTextFile(`${appHome()}/mods/agent-chat/fixtures/${sessionKey(name)}.jsonl`);
     if (text == null) { this.problem = `No fixture named ${name}.`; cx.notify(); return; }
     for (const line of text.split("\n")) applyLine(this.chat, line);
+    this.fetchImages(cx);
     this.chat.busy = false;
     this.toEnd();
     cx.notify();
@@ -123,8 +127,39 @@ export default class AgentChat extends View {
         applyLine(this.chat, '{"type":"agent_chat_exit"}');
         changed = true;
       }
-      if (changed) { if (this.follow) this.toEnd(); cx.notify(); }
+      if (changed) { this.fetchImages(cx); if (this.follow) this.toEnd(); cx.notify(); }
     }
+  }
+
+  // Copies the images the rows name into the cache, each path once: a copy per path, or why not.
+  fetchImages(cx) {
+    for (const row of this.chat.rows) {
+      for (const path of imagePaths(row)) {
+        if (this.images.has(path)) continue;
+        this.images.set(path, { loading: true });
+        cx.spawn(async (cx) => {
+          try {
+            this.images.set(path, { src: await cachedImage(this.on, path) });
+          } catch (e) {
+            this.images.set(path, { error: String(e?.message ?? e) });
+          }
+          cx.notify();
+        });
+      }
+    }
+  }
+
+  // A row's images under its content, each in a box of IMAGE_H the image fits in.
+  withImages(row, el, t) {
+    const paths = imagePaths(row);
+    if (!paths.length) return el;
+    const box = (path) => {
+      const got = this.images.get(path);
+      const frame = div().w_full().h(IMAGE_H).mt(IMAGE_GAP).flex().items_center().justify_center().rounded(10).bg(t.chrome).overflow_hidden();
+      if (got?.src) return frame.child(image(got.src).size_full());
+      return frame.px(12).text_size(12).text_color(t.muted).child(got?.error ?? `Loading ${path}…`);
+    };
+    return v_flex().w_full().child(el).children(paths.map(box));
   }
 
   // Writes one stream-json line to the session's stdin; writes go out one at a time, in order.
@@ -263,7 +298,7 @@ export default class AgentChat extends View {
         if (range.end >= n) this.follow = true;
         const out = [];
         for (let i = range.start; i < range.end; i++) {
-          out.push(div().h(sizes[i]).w_full().pl(pad).pr(pad).overflow_hidden().child(this.body(items[i], t)));
+          out.push(div().h(sizes[i]).w_full().pl(pad).pr(pad).overflow_hidden().child(this.withImages(items[i], this.body(items[i], t), t)));
         }
         return out;
       }).track_scroll(this.scroll).on_item_click((key, cx) => this.click(key, cx)))

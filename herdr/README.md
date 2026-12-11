@@ -255,7 +255,12 @@ folder mirrors the herdr-app home (`~/.config/herdr-app`):
   streams. A tool call shows as a chip with the tool and what it works on; a
   click opens its input (an edit as a diff) and its result. A permission
   prompt shows as a card above the box: Allow runs the call, Deny sends the
-  session a refusal. After each turn the view asks the session for its
+  session a refusal. An image file a message names by its absolute path, or
+  one a Read call reads, shows under the message, at most four per message:
+  the view copies it from the session's machine into the file viewer's cache
+  with `cachedImage` from `link.js`. It holds copies of `link.js`,
+  `markdown.js` and `text.js` from `mods/remote-links`; keep the copies
+  identical. After each turn the view asks the session for its
   context breakdown and keeps the answer in the shared state
   `agent-chat.context.<terminal>`. In the box, Enter sends the text as one
   message and Shift+Enter starts a new line; `pane.go` onto the view puts

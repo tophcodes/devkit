@@ -49,8 +49,10 @@ the herdr-app home.
   itself when a `can_use_tool` request arrives, because that request fires no hook.
   Rejected: `hc send`, which pastes text into a terminal that echoes it and limits a
   line's length, and `hc read`, which returns the screen in place of the byte stream.
-- **Remote images through herdr-core.** The view copies a remote file into a cache folder
-  under the herdr-app home with `hc file read --on <machine>` and shows it from there.
+- **Remote images through herdr-core.** The view copies an image file into a cache folder
+  under the herdr-app home as a tar stream from `hc exec --on <machine>`, and shows it from
+  there; a local file gets copied too, because `image()` draws files under that home only.
+  `hc file read` refuses binary files.
   The remote file opener of the workbench uses the same cache. Rejected: scp, which needs
   SSH access from the window's machine to every agent machine.
 - **UI rebuilt after flockbook.** Bubbles, Markdown blocks, tool chips, approval cards,
