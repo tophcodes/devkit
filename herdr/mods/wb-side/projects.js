@@ -152,8 +152,84 @@ export function basename(folder) {
 }
 
 /** A project as stored, from the dialog's fields: the name defaults to the folder's last part
- *  (else "home"), a blank machine is this computer, and `icon` stays null. */
-export function projectFrom({ id, name, machine, folder, color }) {
+ *  (else "home"), a blank machine is this computer, and a blank icon is none (null). */
+export function projectFrom({ id, name, machine, folder, color, icon }) {
   const f = String(folder ?? "").trim();
-  return { id, name: String(name ?? "").trim() || basename(f) || "home", machine: machine || null, folder: f, color, icon: null };
+  return { id, name: String(name ?? "").trim() || basename(f) || "home", machine: machine || null, folder: f, color, icon: icon || null };
+}
+
+/** The name a project gets for a blank Name field: the folder's last part, else "home". */
+export const defaultName = (folder) => basename(String(folder ?? "").trim()) || "home";
+
+/** A typed folder as the folder to list and the last segment to complete: "~/co" ->
+ *  `{ parent: "~/", segment: "co" }`, "code" -> `{ parent: "", segment: "code" }` ("" lists
+ *  home). Null for "~" alone, which names home without a segment to complete. */
+export function splitPath(typed) {
+  const text = String(typed ?? "");
+  if (text === "~") return null;
+  const cut = text.lastIndexOf("/") + 1;
+  return { parent: text.slice(0, cut), segment: text.slice(cut) };
+}
+
+/** Lists the folders in `$1` whose names start with `$2`, run as
+ *  `sh -c FOLDERS_SCRIPT sh <parent> <segment>` on the project's machine. `~` and "" mean
+ *  home as in ROOT_SCRIPT; a relative parent starts at home. The glob leaves hidden folders
+ *  out unless the segment starts with ".". Prints at most 50 names, one per line. */
+export const FOLDERS_SCRIPT = `cd "$HOME" 2>/dev/null
+d=$1
+case $d in "" | "~" | "~/") d=$HOME ;; "~/"*) d=$HOME/\${d#??} ;; esac
+cd "$d" 2>/dev/null || exit 0
+for f in "$2"*; do if [ -d "$f" ]; then printf '%s\\n' "$f"; fi; done | head -n 50`;
+
+/** The subfolder names FOLDERS_SCRIPT printed that complete `segment`: those starting with
+ *  it, never "." or "..", hidden ones only for a segment starting with ".", sorted, at most
+ *  `most`. */
+export function matchFolders(stdout, segment, most = 8) {
+  const seg = String(segment ?? "");
+  const names = String(stdout ?? "").split("\n").filter((n) => n && n !== "." && n !== ".."
+    && n.startsWith(seg) && (seg.startsWith(".") || !n.startsWith(".")));
+  return [...new Set(names)].sort().slice(0, most);
+}
+
+/** The folder after accepting a completion: the parent, the name and a "/", so the next level
+ *  completes. */
+export const completeFolder = (parent, name) => `${parent}${name}/`;
+
+/** The icon names in an `ls` of herdr's icons folder: the stems of its `.svg` files, sorted. */
+export function iconNames(stdout) {
+  return String(stdout ?? "").split("\n").map((n) => n.trim()).filter((n) => n.endsWith(".svg"))
+    .map((n) => n.slice(0, -4)).filter(Boolean).sort();
+}
+
+/** The icons whose name contains `query`, ignoring case; all of them for a blank query. */
+export function filterIcons(names, query) {
+  const q = String(query ?? "").trim().toLowerCase();
+  return q ? names.filter((n) => n.toLowerCase().includes(q)) : names;
+}
+
+/** `list` with the item at `from` moved to index `to`; the same items when either is out of
+ *  range or they are equal. */
+export function moveItem(list, from, to) {
+  if (from === to || from < 0 || to < 0 || from >= list.length || to >= list.length) return list;
+  const out = [...list];
+  out.splice(to, 0, out.splice(from, 1)[0]);
+  return out;
+}
+
+/** A new session's placeholder bookmark: "s-" and the time in seconds, base 36 ("s-tbq0rk").
+ *  The agent renames the bookmark later; the session folder keeps this name. */
+export const sessionBookmark = (now) => `s-${Math.floor(now / 1000).toString(36)}`;
+
+/** Starts a session on a project, run as `sh -c ADOPT_SCRIPT sh <folder> <bookmark>` on the
+ *  project's machine: muster gives the folder's repository a workspace on a new bookmark.
+ *  `~` and "" mean home, as in ROOT_SCRIPT. */
+export const ADOPT_SCRIPT = `d=$1
+case $d in "" | "~") d=$HOME ;; "~/"*) d=$HOME/\${d#??} ;; esac
+cd "$d" || exit 1
+exec muster adopt "$2" --no-handoff </dev/null`;
+
+/** The workspace folder in `muster adopt`'s report: the path on its first workspace line
+ *  ("  <name>  <backend>  <path>"), null without one. */
+export function adoptedFolder(stdout) {
+  return /^ {2}\S+ {2}\S+ {2}(.+)$/m.exec(String(stdout ?? ""))?.[1]?.trim() || null;
 }

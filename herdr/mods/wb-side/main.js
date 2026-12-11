@@ -139,6 +139,10 @@ export default class SheetSide extends View {
 
   projectList(t, narrow, cx) {
     return v_flex().size_full().min_h(0).text_size(13)
+      .on_window_mouse_move((e, cx) => {
+        if (e.pressed_button !== "left") this.projects.cancelDrag(cx);
+      })
+      .on_mouse_up("left", (_e, cx) => this.projects.cancelDrag(cx))
       .child(this.heading(t, narrow ? "" : "Projects").mt(1).mx(narrow ? 0 : 8)
         .when(narrow, el => el.justify_center().px(0))
         .child(this.button(t, "wb-new-project", "plus", "New project", () => openProjectDialog())))
@@ -166,7 +170,7 @@ export default class SheetSide extends View {
   render(cx) {
     const t = theme();
     if (this.menu) return this.menu.render(t);
-    if (this.dialog) return this.dialog.render(t);
+    if (this.dialog) return this.dialog.render(t, cx);
     const root = layout();
     const node = findNode(root, SIDEBAR.id);
     const width = node?.size?.px ?? DEFAULT_SIDEBAR_WIDTH;

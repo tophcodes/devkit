@@ -2,8 +2,8 @@
 // repository, a change's task count and a project's GitHub page, each one `exec` on the
 // folder's machine. A value is read once; a failed read (a machine away) is tried again after
 // RETRY_MS on the next render that asks for it.
-import { checking, exec, shared, spaces, terminals } from "herdr";
-import { REMOTE_SCRIPT, ROOT_SCRIPT, countTasks, githubUrl, matchProjects, parseRoot, repoKey, sessionChange, sessionFolders, tasksPath } from "./projects.js";
+import { appHome, checking, exec, shared, spaces, terminals } from "herdr";
+import { REMOTE_SCRIPT, ROOT_SCRIPT, countTasks, githubUrl, iconNames, matchProjects, parseRoot, repoKey, sessionChange, sessionFolders, tasksPath } from "./projects.js";
 
 // Reads running at once: a machine's core runs at most 16 execs.
 const AT_ONCE = 6;
@@ -14,6 +14,26 @@ export const PROJECTS = "wb.projects";
 export function projects() {
   const list = shared(PROJECTS);
   return Array.isArray(list) ? list.filter((p) => p && typeof p.id === "string") : [];
+}
+
+// The shipped icon names: null until first asked for, then read once per load of the mod.
+let icons = null;
+
+/** The program icons herdr ships (`icons/<name>.svg` in its app folder), by name: one `ls` on
+ *  this computer the first time they are asked for. Empty until it answers, and after a failed
+ *  read until the mod reloads. */
+export function shippedIcons(cx) {
+  if (icons) return icons.names;
+  const mine = icons = { names: [] };
+  if (checking()) return mine.names;
+  cx.spawn(async (cx) => {
+    try {
+      const r = await exec("ls", [`${appHome()}/icons`], { on: null });
+      if (r.code === 0) mine.names = iconNames(r.stdout);
+    } catch {}
+    cx.notify();
+  });
+  return mine.names;
 }
 
 class Cache {

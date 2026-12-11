@@ -1,9 +1,9 @@
 // The active sessions, adapted from Herdr's shipped spaces mod: one space is one session, one row
-// at full width. Worktrees sit under their checkout, grouped by machine when more than one is
-// known. A row shows the session's name and its agents' state; under it the registered projects
-// it works in (lookups.js), else its folder, the branch where unusual and the machine; under
-// that its OpenSpec change's tasks as a segmented bar. Click to show the session's tabs,
-// right-click for its menu, drag to reorder.
+// at full width, in one list across machines. Worktrees sit under their checkout. A row shows the
+// session's name and its agents' state; under it the registered projects it works in
+// (lookups.js), else its folder, the branch where unusual and the machine with its connection
+// state; under that its OpenSpec change's tasks as a segmented bar. Click to show the session's
+// tabs, right-click for its menu, drag to reorder.
 
 import { div, svg } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
@@ -92,10 +92,11 @@ const luminance = hex => {
     .map(c => c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 };
+// White on the strong colors; on a custom color, whichever of white or near-black reads better.
+const markInk = fill => /^#[0-9a-f]{6}$/i.test(fill) && !Object.values(STRONG).includes(fill) && luminance(fill) > 0.18 ? "#1b1b1b" : "#ffffff";
 export const letterMark = (name, fill, size, text) => h_flex().size(size).flex_none().rounded(5).bg(fill)
   .items_center().justify_center().text_size(text).font_bold()
-  // White on the strong colors; on a custom color, whichever of white or near-black reads better.
-  .text_color(/^#[0-9a-f]{6}$/i.test(fill) && !Object.values(STRONG).includes(fill) && luminance(fill) > 0.18 ? "#1b1b1b" : "#ffffff")
+  .text_color(markInk(fill))
   .child(EMOJI.exec(name)?.[0] ?? ([...name][0]?.toUpperCase() ?? "?"));
 
 const colorFill = (t, color) => typeof color === "string" && /^#[0-9a-f]{6}$/i.test(color)
@@ -115,9 +116,15 @@ function tone(t, status) {
   return t[status] ?? t.unknown;
 }
 
-/** A project's mark: a rounded square in its colour (a theme key) with its name's first letter. */
-export const projectMark = (t, p, size = 18) =>
-  letterMark(p.name || "?", t[p.color] ?? t[DEFAULT_COLOR], size, Math.round(size * 0.58 * 2) / 2);
+/** A project's mark: a rounded square in its colour (a theme key) holding its icon (one of
+ *  herdr's shipped `icons/<name>.svg`), else its name's first letter, in the ink that reads
+ *  on that colour. An icon gets less padding than a letter, so it fills more of the square. */
+export function projectMark(t, p, size = 20) {
+  const fill = t[p.color] ?? t[DEFAULT_COLOR];
+  if (!p.icon) return letterMark(p.name || "?", fill, size, Math.round(size * 0.58 * 2) / 2);
+  return h_flex().size(size).flex_none().rounded(5).bg(fill).items_center().justify_center()
+    .child(svg(`icons/${p.icon}.svg`).size(Math.round(size * 0.75)).text_color(markInk(fill)));
+}
 
 /** The machine a session or project lives on, for another machine than this one. */
 export const hostLabel = (t, machine) => h_flex().flex_none().gap(4).items_center().text_size(11).text_color(t.dim)
@@ -156,7 +163,7 @@ export class SpaceList {
     this.born = {};
     this.pressed = null;
     this.over = null;
-    this.activeAt = -1; // the active space's place among the list's children (headers and rows), -1 when not drawn
+    this.activeAt = -1; // the active space's place among the list's children (rows, then machine lines), -1 when not drawn
     this.machines = [];
     this.machinesLoaded = false;
     try {
@@ -164,7 +171,7 @@ export class SpaceList {
       if (!this.reconnecting || typeof this.reconnecting !== "object" || Array.isArray(this.reconnecting)) this.reconnecting = {};
       for (const state of Object.values(this.reconnecting)) state.busy = false;
     } catch { this.reconnecting = {}; }
-    try { this.folded = new Set(JSON.parse(localStorage.getItem("machines.folded") ?? "[]")); } catch { this.folded = new Set(); }
+    this.loginAt = null; // the row or machine line whose machine shows its login steps
     if (checking()) return;
     this.refreshMachines(cx);
     cx.timer.every(15000, cx => { if (window()?.visible) this.refreshMachines(cx); });
@@ -225,7 +232,7 @@ export class SpaceList {
     const active = window()?.active;
     for (const [key, machine] of placeByKey) {
       if (returned.has(machine)) due.add(key);
-      if (active && (this.git[key] || this.unsure.has(key)) && !this.folded.has(machine)
+      if (active && (this.git[key] || this.unsure.has(key))
         && now - (this.checked[key] ?? 0) > FALLBACK) due.add(key);
     }
     return due;
@@ -293,8 +300,6 @@ export class SpaceList {
         if (machine.session) args.push("--session", machine.session);
         if (machine.temporary) args.push("--temp");
         await ask(args);
-        this.folded.delete(name);
-        this.save("machines.folded", [...this.folded]);
         delete this.reconnecting[name];
       } catch (e) {
         state.error = String(e.message ?? e);
@@ -443,94 +448,122 @@ export class SpaceList {
     return out.filter(r => this.shown.has(r.w.id));
   }
 
-  // The rows, under a header per machine once one isn't this computer.
-  grouped(t, collapsed, sp, ms, colors, cx) {
+  // A machine's state as the session rows and machine lines show it.
+  machineState(m, ms, sp) {
+    const repair = this.reconnecting[m];
+    const machine = this.machines.find(k => k.name === m) ?? repair?.machine;
+    const connected = !m || machine?.state === "connected";
+    const layout = ms.find(k => k.name === m)?.layout;
+    return {
+      machine, repair, connected,
+      rebuilt: this.rebuilt(machine) || !!repair,
+      login: machine?.state === "needs_login" ? `hc machine login ${m}` : null,
+      word: (machine?.state ?? "asleep").replace(/_/g, " "),
+      loading: layout === "loading" || (!layout && this.machines.some(k => k.name === m && k.state === "connected"))
+        || sp.some(s => (s.machine ?? null) === m && !this.shown.has(s.id)),
+    };
+  }
+
+  // What a click on a machine that isn't connected does: a rebuilt one connects to the new
+  // core, one that needs a login shows the login steps under `at` (a row's or line's id),
+  // any other opens the machine settings.
+  machineAction(m, s, at, cx) {
+    if (s.rebuilt) return this.reconnect(s.machine, cx);
+    if (s.login) {
+      this.loginAt = this.loginAt === at ? null : at;
+      return cx.notify();
+    }
+    run("app.settings", { section: "machines" });
+  }
+
+  // The machine beside a session's name: as hostLabel while connected; otherwise its state
+  // after the name, in the "blocked" colour when a login or a reconnect is wanted, and a click
+  // runs machineAction.
+  hostChip(t, m, s, at) {
+    const warn = s.machine?.keeps_running_after_logout === false ? div().id(`machine-logout-${at}`).flex_none().text_color(t.blocked)
+      .tooltip("Agents stop when you disconnect. Click for the fix.")
+      .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
+      .on_click((_e, cx) => { cx.stop_propagation(); openOverlay({ mod: "machine-add", kind: "dialog", width: 560 }); }).child("⚠") : null;
+    if (s.connected) return h_flex().flex_none().gap(4).items_center().when(Boolean(warn), el => el.child(warn)).child(hostLabel(t, m));
+    const urgent = Boolean(s.login || s.rebuilt);
+    const word = s.repair?.busy ? "connecting…" : s.repair?.error ? "connect failed" : s.rebuilt ? "rebuilt · Connect" : s.login ? "needs login" : s.word;
+    const tip = s.repair?.error || (s.rebuilt ? `${m} was rebuilt or replaced. Click to connect to the new one.`
+      : s.login ? `${m} needs a login. Click for the steps.` : `${m} is ${s.word}. Click for the machine settings.`);
+    return h_flex().id(`machine-chip-${at}`).flex_none().max_w(150).gap(4).items_center().text_size(11).cursor_pointer()
+      .text_color(urgent ? t.blocked : t.dim).hover(st => st.text_color(t.foreground)).tooltip(tip)
+      .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
+      .on_click((_e, cx) => { cx.stop_propagation(); this.machineAction(m, s, at, cx); })
+      .when(Boolean(warn), el => el.child(warn))
+      .child(svg("mods/workspace-chrome/server.svg").size(11).flex_none())
+      .child(div().flex_none().child(m))
+      .child(div().min_w(0).truncate().child(`· ${word}`));
+  }
+
+  // The login steps for a machine that needs one: the command and a Copy button.
+  loginSteps(t, m, login) {
+    return v_flex().px(8).pb(6).gap(3).flex_none()
+      .child(div().text_size(11).text_color(t.blocked).child(`${m} needs a login: run`))
+      .child(h_flex().gap(5).items_center()
+        .child(div().flex_1().min_w(0).truncate().tooltip(login).text_size(11).text_color(t.muted).child(login))
+        .child(div().id(`machine-login-copy-${m}`).flex_none().px(5).py(2).rounded(4)
+          .text_size(11).text_color(t.foreground).bg(t.raised).cursor_pointer().hover(s => s.bg(t.hover))
+          .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
+          .on_click((_e, cx) => { cx.stop_propagation(); cx.write_to_clipboard(login); this.copiedLogin = login; cx.notify(); })
+          .child(this.copiedLogin === login ? "Copied" : "Copy")));
+  }
+
+  // A machine without a session row: its state, so it stays reachable while it loads, sleeps,
+  // needs a login or was rebuilt. Null for a connected machine with no sessions.
+  machineLine(t, m, s, collapsed, cx) {
+    const at = `line-${m}`;
+    if (s.connected && !s.loading) return null;
+    if (collapsed) {
+      const badge = div().absolute().right(-3).bottom(-2).size(6).rounded(3).border_1().border_color(t.chrome)
+        .bg(s.connected ? t.ansi2 : s.login || s.rebuilt ? t.blocked : t.dim);
+      return railCell(h_flex().id(`machine-${m}`).mt(4).w(RAIL_CELL).h(26).flex_none().justify_center().items_center()
+        .rounded(6).text_color(t.dim).cursor_pointer().hover(st => st.bg(t.hover))
+        .tooltip(s.loading ? `${m} · loading` : s.login ? `${m} needs a login: run ${s.login}. Click for the settings.` : `${m} · ${s.rebuilt ? "rebuilt" : s.word}`)
+        .on_click((_e, cx) => s.login ? run("app.settings", { section: "machines" }) : this.machineAction(m, s, at, cx))
+        .child(div().relative().flex_none().child(svg("mods/workspace-chrome/server.svg").size(13).flex_none()).child(badge)));
+    }
+    return v_flex().id(`machine-${m}`).flex_none()
+      .child(h_flex().h(28).px(8).gap(8).items_center().text_size(11.5).text_color(t.dim)
+        .child(s.connected ? hostLabel(t, m) : this.hostChip(t, m, s, at))
+        .when(s.connected && s.loading, el => el.child(div().child("Loading…"))))
+      .when(Boolean(s.login) && this.loginAt === at, el => el.child(this.loginSteps(t, m, s.login)));
+  }
+
+  // The session rows in the order spaces() gives (worktrees under their checkout), each with its
+  // machine on it; then a line for each other machine that shows no row and isn't connected.
+  listed(t, collapsed, sp, ms, colors, cx) {
     const rows = this.ordered(sp, ms);
     const fromIndex = this.pressed === null ? -1 : sp.findIndex(s => s.id === this.pressed);
     const terms = collapsed ? [] : terminals();
     const list = collapsed ? [] : projects();
-    const draw = r => {
+    const states = new Map();
+    const state = m => {
+      if (!states.has(m)) states.set(m, this.machineState(m, ms, sp));
+      return states.get(m);
+    };
+    const items = rows.map(r => {
       const fill = markFill(t, colors[r.w.id]);
       if (collapsed) return this.compact(r, t, fill);
-      return this.row(r, t, fill, fromIndex, sp, terms, list, cx);
-    };
-    // Where the active space's row lands among the children this returns: the list scrolls by its direct
-    // children, and machine headers, login notes and loading rows count too.
-    this.activeAt = -1;
-    let before = 0;
-    const remote = [...new Set([...rows.map(r => r.w.machine).filter(Boolean), ...this.machines.map(m => m.name), ...Object.keys(this.reconnecting)])].sort();
-    const loading = m => {
-      const layout = ms.find(k => k.name === m)?.layout;
-      return layout === "loading" || (!layout && this.machines.some(k => k.name === m && k.state === "connected"))
-        || sp.some(s => (s.machine ?? null) === m && !this.shown.has(s.id));
-    };
-    const loadingRow = m => h_flex().id(`machine-loading-${m ?? "local"}`).h(28).flex_none().px(collapsed ? 0 : 8).items_center().when(collapsed, el => el.justify_center()).text_size(12).text_color(t.dim).child(collapsed ? "…" : "Loading…");
-    if (!remote.length) {
-      if (loading(null) && !rows.length) return [loadingRow(null)];
-      this.activeAt = rows.findIndex(r => r.w.active);
-      return rows.map(draw);
-    }
-    const machineNames = [null, ...remote];
-    return machineNames.flatMap((m) => {
-      const mine = rows.filter((r) => (r.w.machine ?? null) === m);
-      const repair = this.reconnecting[m];
-      const machine = this.machines.find(k => k.name === m) ?? repair?.machine;
-      const connected = !m || machine?.state === "connected";
-      const rebuilt = this.rebuilt(machine) || !!repair;
-      const login = machine?.state === "needs_login" ? `hc machine login ${m}` : null;
-      const folded = this.folded.has(m);
-      const icon = svg(`mods/workspace-chrome/${m ? "server" : "monitor"}.svg`).size(13).flex_none();
-      const badge = div().absolute().right(-3).bottom(-2).size(6).rounded(3).border_1().border_color(t.chrome).bg(connected ? t.ansi2 : t.dim);
-      const head = h_flex().id(`machine-${m ?? "local"}`).h(26).flex_none().px(collapsed ? 0 : 8).gap(7).items_center().text_size(11).text_color(t.dim)
-        .when(collapsed, el => el.mt(4).w(RAIL_CELL).justify_center().rounded(6).tooltip(login ? `${m} needs a login: run ${login}. Click for Copy.` : m ? `${m} · ${connected ? "connected" : (machine?.state ?? "asleep").replace(/_/g, " ")}` : "This computer"))
-        .cursor_pointer().hover(s => s.bg(t.hover))
-        .on_click((_e, cx) => {
-          if (collapsed && login) { run("app.settings", { section: "machines" }); return; }
-          folded ? this.folded.delete(m) : this.folded.add(m);
-          this.save("machines.folded", [...this.folded]);
-          cx.notify();
-        })
-        .when(machine?.keeps_running_after_logout === false, el => el.child(div().id(`machine-logout-${m}`)
-          .flex_none().text_color(t.blocked).tooltip("Agents stop when you disconnect. Click for the fix.")
-          .on_click((_e, cx) => { cx.stop_propagation(); openOverlay({ mod: "machine-add", kind: "dialog", width: 560 }); }).child("⚠")))
-        .when(!collapsed, el => el.child(icon))
-        .when(collapsed, el => el.child(div().relative().flex_none().child(icon).when(Boolean(m), el => el.child(badge))))
-        .when(!collapsed, el => el.child(div().flex_1().truncate().child(m ?? "This computer"))
-          .when(!connected && !rebuilt && !login, el => el.child(div().flex_none().child((machine?.state ?? "asleep").replace(/_/g, " "))))
-          .when(rebuilt, el => el.child(h_flex().flex_none().gap(3).items_center()
-            .child(div().max_w(140).truncate().child(repair?.error || "rebuilt ·"))
-            .child(div().id(`machine-connect-${m}`).text_color(repair?.error ? t.blocked : t.muted)
-              .hover(s => s.text_color(t.foreground))
-              .tooltip(repair?.error || "This machine was rebuilt or replaced. Click to connect to the new one.")
-              .on_click((_e, cx) => { cx.stop_propagation(); this.reconnect(machine, cx); })
-              .child(repair?.busy ? "Connecting…" : "Connect"))))
-          .when(connected, el => el.child(div().id(`machine-add-${m ?? "local"}`).flex_none().px(4).rounded(4).hover(s => s.bg(t.hover).text_color(t.foreground))
-            .on_click((_e, cx) => { cx.stop_propagation(); run("space.new", { machine: m ?? "" }); }).child("+")))
-          .child(div().size(6).rounded(3).flex_none().bg(connected ? t.ansi2 : t.dim))
-          .child(svg(`mods/workspace-chrome/chevron-${folded ? "right" : "down"}.svg`).size(11).flex_none()));
-      const empty = h_flex().id(`machine-new-${m ?? "local"}`).h(28).flex_none().px(collapsed ? 0 : 8).gap(7).items_center().rounded(7)
-        .text_size(12).text_color(t.dim).hover(s => s.bg(t.hover).text_color(t.foreground))
-        .on_click(() => run("space.new", { machine: m ?? "" }))
-        .when(collapsed, el => el.w(RAIL_CELL).rounded(6).justify_center().tooltip(`New space on ${m ?? "this computer"}`)
-          .child(h_flex().size(18).rounded(5).border_1().border_color(t.dim).items_center().justify_center()
-            .child(svg("mods/workspace-chrome/plus.svg").size(10))))
-        .when(!collapsed, el => el.child(svg("mods/workspace-chrome/plus.svg").size(12)).child("New space there"));
-      if (!collapsed && rebuilt) { before += 1; return [head]; }
-      const cell = collapsed ? railCell : (el) => el;
-      const guidance = !collapsed && login ? [v_flex().px(8).pb(6).gap(3).flex_none()
-        .child(div().text_size(11).text_color(t.blocked).child("needs a login: run"))
-        .child(h_flex().gap(5).items_center()
-          .child(div().flex_1().min_w(0).truncate().tooltip(login).text_size(11).text_color(t.muted).child(login))
-          .child(div().id(`machine-login-copy-${m}`).flex_none().px(5).py(2).rounded(4)
-            .text_size(11).text_color(t.foreground).bg(t.raised).cursor_pointer().hover(s => s.bg(t.hover))
-            .on_click((_e, cx) => { cx.stop_propagation(); cx.write_to_clipboard(login); this.copiedLogin = login; cx.notify(); })
-            .child(this.copiedLogin === login ? "Copied" : "Copy")))] : [];
-      const items = [cell(head), ...guidance, ...(folded ? [] : mine.length ? mine.map(draw) : [loading(m) ? loadingRow(m) : cell(empty)])];
-      const first = folded ? -1 : mine.findIndex(r => r.w.active);
-      if (first >= 0) this.activeAt = before + 1 + guidance.length + first;
-      before += items.length;
-      return items;
+      return this.row(r, t, fill, fromIndex, sp, terms, list, r.w.machine ? state(r.w.machine) : null, cx);
     });
+    // The list scrolls by its direct children; the active row's place among them.
+    this.activeAt = rows.findIndex(r => r.w.active);
+    if (!rows.length && state(null).loading) {
+      items.push(h_flex().id("machine-loading-local").h(28).flex_none().px(collapsed ? 0 : 8).items_center()
+        .when(collapsed, el => el.justify_center()).text_size(12).text_color(t.dim).child(collapsed ? "…" : "Loading…"));
+    }
+    const shownOn = new Set(rows.map(r => r.w.machine ?? null));
+    const remote = [...new Set([...this.machines.map(m => m.name), ...Object.keys(this.reconnecting)])].sort();
+    for (const m of remote) {
+      if (shownOn.has(m)) continue;
+      const line = this.machineLine(t, m, state(m), collapsed, cx);
+      if (line) items.push(line);
+    }
+    return items;
   }
 
   // Only what's unusual, beside the projects or folder: "herdr \u00b7 spike \u21912 \u21931".
@@ -564,7 +597,7 @@ export class SpaceList {
 
   // A session: its mark, name and agents' state; under the name its projects (else its folder),
   // the branch where unusual and its machine; under that its change's task bar.
-  row({ w, i, g, tree }, t, fill, fromIndex, sp, terms, list, cx) {
+  row({ w, i, g, tree }, t, fill, fromIndex, sp, terms, list, host, cx) {
     const on = w.active;
     const emoji = EMOJI.exec(w.name)?.[0];
     const letters = lettersOn();
@@ -575,7 +608,7 @@ export class SpaceList {
     const where = mine.length
       ? h_flex().flex_1().min_w(0).gap(8).items_center().overflow_hidden().children(mine.map((p) =>
         h_flex().flex_none().gap(5).items_center().max_w(140)
-          .child(projectMark(t, p, 14))
+          .child(projectMark(t, p, 16))
           .child(div().min_w(0).truncate().text_color(t.muted).child(p.name))))
       : div().flex_1().min_w(0).truncate().text_color(t.dim)
         .child(tildify(w.folder, this.lookups.home(w.machine, cx)));
@@ -639,8 +672,9 @@ export class SpaceList {
           .text_size(11.5)
           .child(where)
           .when(Boolean(g), (el) => el.child(this.gitTail(g, tree || mine.length > 0, w.name, t)))
-          .when(Boolean(w.machine), (el) => el.child(hostLabel(t, w.machine))),
+          .when(Boolean(w.machine), (el) => el.child(this.hostChip(t, w.machine, host, w.id))),
       )
+      .when(Boolean(host?.login) && this.loginAt === w.id, (el) => el.child(this.loginSteps(t, w.machine, host.login)))
       .when(Boolean(progress?.total), (el) => el.child(taskBar(t, `space-tasks-${w.id}`, progress).pl(indent)));
   }
 
@@ -712,6 +746,6 @@ export class SpaceList {
       changed = true;
     }
     if (changed) setShared("space.colors", colors);
-    return this.grouped(t, collapsed, sp, ms, colors, cx);
+    return this.listed(t, collapsed, sp, ms, colors, cx);
   }
 }

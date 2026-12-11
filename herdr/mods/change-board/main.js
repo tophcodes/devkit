@@ -1,21 +1,42 @@
 // The change board of a project, else of the shown space: its repository's OpenSpec changes as
 // cards in the columns idea, proposed, in progress and archived, side by side, with the agents
 // working on each. Each column scrolls on its own. Shared `change-board.project`,
-// `{ on, folder }`, names the project's machine and folder; while it is null the board follows
-// the shown space.
+// `{ on, folder, project }`, names the project's machine and folder, and its id in wb-side's
+// `wb.projects`, whose mark and name head the board; while it is null the board follows the
+// shown space.
 // The data comes from the OpenSpec CLI on that machine (board.js); a local
 // repository refreshes when anything under `openspec/` changes, a remote one polls.
 // A click on an agent focuses it; a click elsewhere on a card selects the change: shared
 // `change-board.selected` holds `{ on, root, change, archived }`, which the `change-issue`
 // block beside the board shows. A selection outside the shown repository, or of a change it
 // no longer lists, is cleared once the changes are read.
-import { View, div } from "gpui-kit";
+import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
 import { agents, exec, home, panes, run, setShared, shared, spaces, terminals, theme, watchFolder, window } from "herdr";
 import { COLUMNS, board, command, labelledAgents, parse, spaceFolder } from "./board.js";
 
 const SELECTED = "change-board.selected";
 const PROJECT = "change-board.project";
+
+// The registered projects (wb-side's shared `wb.projects`): `{ id, name, color, icon }` and more.
+const PROJECTS = "wb.projects";
+
+// White or near-black, whichever reads on a hex fill.
+const inkOn = (fill) => {
+  if (!/^#[0-9a-f]{6}$/i.test(fill ?? "")) return "#ffffff";
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(fill.slice(i, i + 2), 16) / 255)
+    .map((c) => c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.18 ? "#1b1b1b" : "#ffffff";
+};
+
+/** A project's mark as wb-side draws it: a rounded square in its colour holding its icon (one of
+ *  herdr's shipped `icons/<name>.svg`), else its name's first letter. */
+function projectMark(t, p, size) {
+  const fill = t[p.color] ?? t.ansi6;
+  const mark = div().size(size).flex_none().flex().rounded(5).bg(fill).items_center().justify_center().text_color(inkOn(fill));
+  return p.icon ? mark.child(svg(`icons/${p.icon}.svg`).size(Math.round(size * 0.75)))
+    : mark.text_size(Math.round(size * 0.58 * 2) / 2).font_bold().child([...(p.name || "?")][0].toUpperCase());
+}
 
 // A remote space polls this often while the window is visible.
 const POLL_MS = 20000;
@@ -129,10 +150,14 @@ export default class ChangeBoard extends View {
       : null;
     const sel = shared(SELECTED);
     const selected = sel && this.root && sel.root === this.root && (sel.on ?? null) === this.target?.on ? sel.change : null;
+    const pid = shared(PROJECT)?.project;
+    const projects = shared(PROJECTS);
+    const project = pid && Array.isArray(projects) ? projects.find((p) => p?.id === pid) : null;
 
     return v_flex().id("change-board").size_full().min_h(0).overflow_hidden().text_size(13).text_color(t.foreground)
       .child(h_flex().h(32).flex_none().px(14).gap(8).items_center().text_size(12.5)
-        .child(div().font_medium().child("Board"))
+        .when(Boolean(project), (el) => el.child(projectMark(t, project, 18)))
+        .child(div().flex_none().font_medium().child(project?.name || "Board"))
         .child(div().flex_1().min_w(0).truncate().text_right().text_color(t.dim)
           .child(where + root.replace(home(), "~"))))
       .when(status !== null, (el) => el.child(div().px(14).py(6).text_size(12).text_color(this.error ? t.ansi1 : t.dim).child(status)))

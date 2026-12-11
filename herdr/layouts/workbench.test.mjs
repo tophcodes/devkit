@@ -76,6 +76,17 @@ test("the sidebar lists sessions over projects, and the view stack switches tabs
   const lists = byId.get("sidebar-lists");
   assert.deepEqual(lists.children.map((c) => c.content?.props?.part), ["spaces", "projects"]);
   assert.ok(lists.children.every((c) => c.content.mod === "wb-side"));
-  // wb-side and wb-tabs select these children of the stack `view` by id.
+  // wb-side and the rail (wb-tabs) select these children of the stack `view` by id.
   assert.deepEqual(byId.get("view").children.map((c) => c.id), ["tabs-view", "board-view"]);
+});
+
+test("no tab row: the work column runs from a top margin to a bottom margin, the rail sits at the right edge", () => {
+  assert.equal(byId.get("tabs"), undefined);
+  assert.deepEqual(byId.get("work").children.map((c) => c.id), ["work-top", "work-body", "work-bottom"]);
+  const rail = layout.children.at(-1);
+  assert.equal(rail.id, "rail");
+  assert.equal(rail.window_drag, true);
+  assert.deepEqual(rail.content, { mod: "wb-tabs", props: { part: "rail" } });
+  // The rail's panel buttons select these children of `panel-body` by id.
+  assert.deepEqual(byId.get("panel-body").children.map((c) => c.id), ["files", "changes", "openspec"]);
 });

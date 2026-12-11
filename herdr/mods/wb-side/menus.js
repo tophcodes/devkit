@@ -2,7 +2,7 @@ import { div, svg } from "gpui-kit";
 import { h_flex, v_flex, ScrollHandle } from "gpui-base";
 import { closeOverlay, exec, keys, machines, openOverlay, panes, props, run, setShared, shared, spaces, window } from "herdr";
 import { coreMachines, DEFAULT_COLOR, PALETTE, markFill, place } from "./spaces.js";
-import { openProjectDialog, removeProject } from "./projectlist.js";
+import { openProjectDialog, removeProject, startSession } from "./projectlist.js";
 
 export function formatShortcut(keys, mac) {
   const labels = mac
@@ -132,11 +132,12 @@ export class SidebarMenu {
     ];
   }
 
-  // A project's menu: edit it in the project dialog, or remove it.
+  // A project's menu: start a session in it, edit it in the project dialog, or remove it.
   projectItems() {
     const { project: id } = this.options;
     const close = () => closeOverlay(props().overlay);
     return [
+      { label: "Start new session", icon: "plus", action: () => { close(); startSession(id); } },
       { label: "Edit", icon: "square-pen", action: () => { close(); openProjectDialog(id); } },
       { label: "Remove", icon: "x", action: () => { close(); removeProject(id); }, separated: true },
     ];

@@ -18,15 +18,25 @@ runs along the bottom. This folder mirrors the herdr-app home
   The upper list holds the active sessions, one space each: its name, its
   agents' state, the registered projects it works in (else its folder), its
   machine when that is another one, and the tasks of the OpenSpec change its
-  agent's `herdr.change` label names as a segmented bar. A session works in a
+  agent's `herdr.change` label names as a segmented bar, in one list across
+  machines. A machine that is not connected shows its state on each of its
+  sessions' rows, or on a line of its own when it shows none; a click there
+  connects a rebuilt machine, shows the login steps of one that needs a login,
+  or opens the machine settings. A session works in a
   project when one of its folders (the space's folder and its terminals'
   `herdr.folder` and `herdr.folders` labels) lies in the project's
   repository on the same machine; a jj workspace counts as its main
   repository. The lower list holds the projects the person registered, kept in
-  the shared state `wb.projects`: name, colour, GitHub link, machine and the
-  number of sessions in it. "+" and a project's menu open a dialog to add or
-  edit one. A click on a session shows its tabs, a click on a project shows
-  that project's board. `mods/wb-side/projects.js` holds the matching and
+  the shared state `wb.projects`: name, colour, icon (one of herdr-app's
+  shipped program icons), machine, GitHub link and the number of sessions in
+  it; a bar in the project's colour marks those the active session works in,
+  and a drag moves a project in the list. "+" and a project's menu open a
+  dialog to add or edit one; its Folder field completes subfolders on the
+  chosen machine. "Start new session" in a project's menu runs
+  `muster adopt s-<seconds in base 36> --no-handoff` in the project's folder
+  on its machine and opens a space running `claude` in the new workspace. A
+  click on a session shows its tabs, a click on a project shows that
+  project's board. `mods/wb-side/projects.js` holds the matching and
   counting, tested by `projects.test.mjs`.
 - `mods/wb-sidebar`: the sidebar's title row, host tree and new-space picker.
   The tree publishes the order `agent.next` and `agent.prev` follow: by host,
@@ -39,18 +49,19 @@ runs along the bottom. This folder mirrors the herdr-app home
 - `mods/workbench-pane`: the header of each pane in the cockpit, with the
   program, its folder and the agent's state, and buttons that split, zoom and
   close the pane.
-- `mods/wb-tabs`: the tab row, a copy of herdr-app's `sheet-tabs`. When the
-  shown space's folder holds `openspec/` on its machine, the row starts with a
-  pinned Board tab. Board switches the view below the row from the tabs to the
-  board: `mods/change-board` shows the space's OpenSpec changes in the columns
-  idea, proposed, in progress and archived, side by side, and `mods/change-issue`
-  beside it shows the change whose card was clicked, kept in the shared state
-  `change-board.selected`. A project click in the sidebar shows the board of
-  that project instead, named by the shared state `change-board.project`; the
-  Board tab shows the space's board again. A click on a tab returns to the tabs, and so does
-  any other change of the shown tab within the space. A third panel button,
-  OpenSpec, beside Files and Changes, shows `mods/change-issue` with a change
-  picker in the right panel. The picker starts on the change the focused
+- `mods/wb-tabs`: the rail at the window's right edge, started from herdr-app's
+  `sheet-tabs`; the window has no tab row. The rail holds the window buttons
+  where the window draws none, the button that shows a hidden sidebar, and
+  the panel buttons, hidden while the board shows. A project click in the
+  sidebar switches the view from the tabs to the board, named by the shared
+  state `change-board.project`: `mods/change-board`, headed by the project's
+  mark and name, shows its OpenSpec changes in the columns idea, proposed, in
+  progress and archived, side by side, and `mods/change-issue` beside it shows
+  the change whose card was clicked, kept in the shared state
+  `change-board.selected`. A click on a session returns to the tabs, and so
+  does any other change of the shown tab within the space. A third panel
+  button, OpenSpec, beside Files and Changes, shows `mods/change-issue` with a
+  change picker in the right panel. The picker starts on the change the focused
   terminal's `herdr.change` label names and follows that label, until the
   person picks another change by hand; its pick is the shared state
   `openspec-panel.selected`. change-issue lays a change out like a GitHub

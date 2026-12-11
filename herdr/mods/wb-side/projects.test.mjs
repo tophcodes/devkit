@@ -5,7 +5,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { spawnSync } from "node:child_process";
 import {
-  ROOT_SCRIPT, basename, countTasks, githubUrl, matchProjects, normalize, parseRoot, projectFrom, repoKey,
+  FOLDERS_SCRIPT, ROOT_SCRIPT, adoptedFolder, basename, completeFolder, countTasks, defaultName, filterIcons, githubUrl, iconNames,
+  matchFolders, matchProjects, moveItem, normalize, parseRoot, projectFrom, repoKey, sessionBookmark, splitPath,
   sessionChange, sessionFolders, tildify,
 } from "./projects.js";
 
@@ -120,4 +121,78 @@ test("a new project is named after its folder and keeps no icon", () => {
     { id: "p1", name: "devkit", machine: null, folder: "~/code/devkit", color: "ansi4", icon: null });
   assert.equal(projectFrom({ id: "p2", name: "", machine: "fram", folder: "", color: "ansi1" }).name, "home");
   assert.equal(projectFrom({ id: "p3", name: "Infra", machine: "fram", folder: "/srv", color: "ansi1" }).machine, "fram");
+});
+
+test("a new project keeps the icon it was given, a blank one as none", () => {
+  assert.equal(projectFrom({ id: "p4", name: "x", folder: "", color: "ansi1", icon: "docker" }).icon, "docker");
+  assert.equal(projectFrom({ id: "p5", name: "x", folder: "", color: "ansi1", icon: "" }).icon, null);
+});
+
+test("a blank name defaults to the folder's last part, else home", () => {
+  assert.equal(defaultName(" ~/code/devkit/ "), "devkit");
+  assert.equal(defaultName("~"), "home");
+  assert.equal(defaultName(""), "home");
+});
+
+test("a typed folder splits into the folder to list and the segment to complete", () => {
+  assert.deepEqual(splitPath("~/co"), { parent: "~/", segment: "co" });
+  assert.deepEqual(splitPath("~/"), { parent: "~/", segment: "" });
+  assert.deepEqual(splitPath("/etc/ni"), { parent: "/etc/", segment: "ni" });
+  assert.deepEqual(splitPath("/"), { parent: "/", segment: "" });
+  assert.deepEqual(splitPath("code"), { parent: "", segment: "code" });
+  assert.deepEqual(splitPath(""), { parent: "", segment: "" });
+  assert.equal(splitPath("~"), null);
+  assert.equal(completeFolder("~/", "code"), "~/code/");
+});
+
+test("completions start with the segment, hide dotfolders unless asked, at most eight", () => {
+  const out = "zeta\n.\n..\n.config\nalpha\nalpine\nbeta\n";
+  assert.deepEqual(matchFolders(out, "al"), ["alpha", "alpine"]);
+  assert.deepEqual(matchFolders(out, ""), ["alpha", "alpine", "beta", "zeta"]);
+  assert.deepEqual(matchFolders(out, "."), [".config"]);
+  const many = Array.from({ length: 12 }, (_, i) => `d${String(i).padStart(2, "0")}`).join("\n");
+  assert.equal(matchFolders(many, "d").length, 8);
+});
+
+test("the folder listing runs on the machine's own home and lists only folders", () => {
+  const dir = realpathSync(mkdtempSync(join(tmpdir(), "wb-folders-")));
+  try {
+    for (const d of ["code", "code/devkit", "code/dotfiles", "cold", ".config", "notes"]) mkdirSync(join(dir, d));
+    writeFileSync(join(dir, "code/devnull.txt"), "");
+    const run = (parent, segment) => matchFolders(spawnSync("/bin/sh", ["-c", FOLDERS_SCRIPT, "sh", parent, segment],
+      { encoding: "utf8", cwd: tmpdir(), env: { ...process.env, HOME: dir } }).stdout, segment);
+    assert.deepEqual(run("~/", "co"), ["code", "cold"]);
+    assert.deepEqual(run("", "co"), ["code", "cold"]);
+    assert.deepEqual(run("~/code/", "dev"), ["devkit"]);
+    assert.deepEqual(run("code/", ""), ["devkit", "dotfiles"]);
+    assert.deepEqual(run(`${dir}/`, "."), [".config"]);
+    assert.deepEqual(run("~/missing/", ""), []);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("icon names are the svg stems of the folder, filtered by a part of the name", () => {
+  const names = iconNames("docker.svg\nLICENSES.md\nnix.svg\nnode.svg\nLICENSE-Lucide.txt\n");
+  assert.deepEqual(names, ["docker", "nix", "node"]);
+  assert.deepEqual(filterIcons(names, " NO "), ["node"]);
+  assert.deepEqual(filterIcons(names, ""), names);
+});
+
+test("an item moves to the index it is dropped on", () => {
+  assert.deepEqual(moveItem(["a", "b", "c"], 0, 2), ["b", "c", "a"]);
+  assert.deepEqual(moveItem(["a", "b", "c"], 2, 0), ["c", "a", "b"]);
+  assert.deepEqual(moveItem(["a", "b", "c"], 1, 1), ["a", "b", "c"]);
+  assert.deepEqual(moveItem(["a", "b"], 0, 5), ["a", "b"]);
+});
+
+test("a new session's bookmark is s- and the time in base 36", () => {
+  assert.equal(sessionBookmark(1765000000123), `s-${(1765000000).toString(36)}`);
+  assert.match(sessionBookmark(Date.now()), /^s-[0-9a-z]+$/);
+});
+
+test("muster's adopt report names the workspace folder", () => {
+  const out = "session s-x at /home/me/sessions/s-x\n  devkit-s-x  jj  /home/me/sessions/s-x/devkit-s-x\n";
+  assert.equal(adoptedFolder(out), "/home/me/sessions/s-x/devkit-s-x");
+  assert.equal(adoptedFolder("session s-x at /x\n"), null);
 });

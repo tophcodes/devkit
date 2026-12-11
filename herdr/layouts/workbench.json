@@ -307,15 +307,12 @@
       "resizable": false,
       "children": [
         {
-          "id": "tabs",
-          "type": "block",
+          "id": "work-top",
+          "type": "row",
           "size": {
-            "px": 46
+            "px": 8
           },
-          "window_drag": true,
-          "content": {
-            "mod": "wb-tabs"
-          }
+          "children": []
         },
         {
           "id": "work-body",
@@ -492,14 +489,6 @@
                   ]
                 }
               ]
-            },
-            {
-              "id": "sheet-right-margin",
-              "type": "row",
-              "size": {
-                "px": 8
-              },
-              "children": []
             }
           ]
         },
@@ -512,6 +501,20 @@
           "children": []
         }
       ]
+    },
+    {
+      "id": "rail",
+      "type": "block",
+      "size": {
+        "px": 44
+      },
+      "window_drag": true,
+      "content": {
+        "mod": "wb-tabs",
+        "props": {
+          "part": "rail"
+        }
+      }
     }
   ]
 }

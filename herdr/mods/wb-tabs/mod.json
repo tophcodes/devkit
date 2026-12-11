@@ -1,6 +1,6 @@
 {
   "place": "none",
-  "title": "Sheet tabs",
+  "title": "Workbench rail",
   "cloned_from": {
     "name": "sheet-tabs",
     "version": "0.1.21"
