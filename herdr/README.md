@@ -46,6 +46,17 @@ runs along the bottom. This folder mirrors the herdr-app home
   `mods/remote-links`; keep the copies identical.
 - `mods/diff-view`: a read-only unified diff in a dialog, from `jj diff --git`
   in a jj repository and `git diff` elsewhere.
+- `mods/quick-actions`: saved commands per project, a project being the
+  focused space's folder on the space's machine. A segment of the bottom bar
+  opens the project's list. An action runs its command in `sh` in that folder
+  on that machine, in one of two ways: in a new tab of the space, where the
+  person's shell takes over when the command ends, or as a background job
+  (`hc run --bg`). The list shows each job's state; a click on it shows the
+  output, and Stop ends a running job. The segment checks running jobs every
+  two seconds, keeps a finished job's output and posts a toast. A dialog adds,
+  changes and removes actions. The actions are kept in
+  `data/quick-actions/actions.json` in the herdr-app home of the window's
+  machine, which people may also edit by hand.
 - `keys.json`: the `layout:workbench` section, merged into the herdr-app
   `keys.json`. herdr-app and Toph edit that file, so it stays a real file.
 
