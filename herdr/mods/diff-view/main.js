@@ -105,7 +105,9 @@ export default class DiffView extends View {
     const columns = Math.max(2, Math.floor((room - m.number * 2 - SIGN - 10) / m.char));
     if (this.plan?.columns === columns && this.plan.rows === this.rows) return this.plan.plan;
     const plan = { starts: [0], ends: [] };
-    for (const row of this.rows) wrap.appendRow(plan, row, false, columns);
+    // Only diff lines wrap. A file row carries its whole patch as `text`, which would otherwise
+    // count as many visual rows and repeat the file header for each.
+    for (const row of this.rows) wrap.appendRow(plan, row.kind === "file" ? { text: "" } : row, false, columns);
     this.plan = { columns, rows: this.rows, plan };
     return plan;
   }
