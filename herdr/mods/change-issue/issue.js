@@ -1,4 +1,4 @@
-// What the change-issue dialog shows, read from a change's files and the OpenSpec CLI's
+// What change-issue shows, read from a change's files and the OpenSpec CLI's
 // output. Nothing here touches the app, so it runs under `node` (issue.test.mjs).
 
 /** The change's folder: `<root>/openspec/changes/<change>`, or under `archive/` for an

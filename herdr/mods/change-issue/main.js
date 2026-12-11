@@ -1,17 +1,25 @@
-// One OpenSpec change laid out like a GitHub issue, opened by change-board as a dialog.
-// Props: `on` (the space's machine, null here), `root` (the repository), `change` (its name,
-// the archive folder's name when archived) and `archived`. It reads the change's files on
-// that machine once when it opens, and `openspec status --change <change> --json` for an open
-// change's schema and artifacts (issue.js parses both).
-// The header holds the name, the stage, the task progress and the schema. The main column
-// shows the proposal (an idea's idea.md), the tasks as a read-only checklist under their
-// headings, then design.md and each spec delta, folded until clicked. The side column lists
-// the agents labelled with the change (a click shows one and closes the dialog), the
-// artifacts present and the created date. Esc or a click beside it closes the dialog.
+// One OpenSpec change laid out like a GitHub issue, in a single column for a sidebar block.
+// Props: `selection` names the shared state that holds the change to show, as
+// `{ on, root, change, archived }`: `on` the space's machine (null here), `root` the
+// repository, `change` its name (the archive folder's name when archived). When that state
+// changes, the block reads the change's files on that machine and, for an open change,
+// `openspec status --change <change> --json` (issue.js parses both). Without a selection it
+// asks for one.
+// The header holds the name, the stage, the task progress and the schema. Below it come the
+// agents labelled with the change (a click focuses one), the artifacts present, the proposal
+// (an idea's idea.md), the tasks as a read-only checklist under their headings, then design.md
+// and each spec delta, folded until clicked.
+// `picker: true` puts a change picker on top, which writes the selection itself: a field
+// showing the picked change that opens a filterable list of the shown space's changes, open
+// ones first and archived after. The picker preselects the focused terminal's `herdr.change`
+// label and follows it to another change, unless the person picked a different change by hand:
+// that pick holds until they pick the agent's change again or the space changes. A new space
+// starts on the agent's change, else on the last pick there (kept in localStorage per space).
 import { View, div, svg } from "gpui-kit";
-import { h_flex, v_flex, TextView } from "gpui-base";
-import { agents, closeOverlay, exec, home, props, readTextFile, run, terminals, theme } from "herdr";
+import { h_flex, v_flex, TextView, InputState, Input, ScrollHandle } from "gpui-base";
+import { agents, checking, exec, focused, home, panes, props, readTextFile, run, setShared, shared, spaces, terminals, theme } from "herdr";
 import { agentsOn, artifacts, changeDir, parseMeta, parseTasks, specDeltas, stage } from "./issue.js";
+import { COLUMNS, board, command, labelledAgents, parse, spaceFolder } from "./board.js";
 
 // Each stage's label and theme colour.
 const STAGES = {
@@ -22,18 +30,60 @@ const STAGES = {
   archived: { label: "Archived", color: "muted" },
 };
 
+// The picker list's row height, and how many rows show before it scrolls.
+const ROW = 30, TALL = 12;
+
+const selectionKey = (s) => (s ? JSON.stringify([s.on ?? null, s.root, s.change, Boolean(s.archived)]) : null);
+
+function savedPicks() {
+  try {
+    const picks = JSON.parse(localStorage.getItem("picks") ?? "{}");
+    if (picks && typeof picks === "object" && !Array.isArray(picks)) return picks;
+  } catch {}
+  return {};
+}
+
 export default class ChangeIssue extends View {
   init(given, cx) {
-    // An overlay can start with empty init props; props() holds what openOverlay passed.
+    // A block can start with empty init props; props() holds the layout's.
     const p = given && Object.keys(given).length ? given : props();
+    this.selection = p?.selection ?? null;
     this.data = null;
     this.error = null;
+    this.key = undefined;
     // The folded sections the person opened, by key (`design`, `spec:<cap>`).
     this.opened = new Set();
-    if (p?.root && p?.change) this.load(p, cx);
+    if (p?.picker) {
+      // `target`: the shown space as `{ key, space, on, folder }`; `root` and `cards`: its changes.
+      this.picker = { target: undefined, root: null, cards: [], loading: false, error: null,
+        open: false, at: 0, hand: null, followed: undefined, scroll: ScrollHandle.new() };
+      this.input = InputState.new({ placeholder: "Find a change…" });
+      this.input.on("change", (_e, cx) => { this.picker.at = 0; cx.notify(); });
+      this.input.on("submit", (_e, cx) => { this.pick(this.matches()[this.picker.at]); cx.notify(); });
+    }
   }
 
-  load({ on = null, root, change, archived = false }, cx) {
+  selected() {
+    return this.selection ? shared(this.selection) ?? null : null;
+  }
+
+  select(sel) {
+    if (this.selection && selectionKey(sel) !== selectionKey(this.selected())) setShared(this.selection, sel);
+  }
+
+  // Shows what the shared selection names, read again when it changes.
+  follow(cx) {
+    const sel = this.selected();
+    const key = selectionKey(sel);
+    if (key === this.key) return;
+    this.key = key;
+    this.data = null;
+    this.error = null;
+    this.opened = new Set();
+    if (sel?.root && sel?.change) this.load(sel, key, cx);
+  }
+
+  load({ on = null, root, change, archived = false }, key, cx) {
     const dir = changeDir(root, change, archived);
     cx.spawn(async (cx) => {
       try {
@@ -51,6 +101,7 @@ export default class ChangeIssue extends View {
           Promise.all(specs.map(async (s) => ({ ...s, text: await read(s.path) }))),
           archived ? null : this.status(change, root, on),
         ]);
+        if (this.key !== key) return;
         const m = parseMeta(meta);
         this.data = {
           dir,
@@ -64,7 +115,7 @@ export default class ChangeIssue extends View {
           artifacts: artifacts(files, status),
         };
       } catch (e) {
-        this.error = String(e?.message ?? e);
+        if (this.key === key) this.error = String(e?.message ?? e);
       }
       cx.notify();
     });
@@ -80,42 +131,212 @@ export default class ChangeIssue extends View {
     }
   }
 
-  render() {
-    const t = theme();
-    const p = props() ?? {};
-    const d = this.data;
-    const on = d ? agentsOn(p.change, agents(), terminals()) : [];
-    return v_flex().id("change-issue").size_full().bg(t.background).text_color(t.foreground).text_size(13)
-      .child(this.header(p, d, on, t))
-      .child(!d
-        ? div().p(24).text_color(this.error ? t.ansi1 : t.dim).child(this.error ?? (p.change ? "Reading the change…" : "No change"))
-        : h_flex().flex_1().min_h(0).items_start()
-          .child(this.main(d, t))
-          .child(this.side(p, d, on, t)));
+  // The picker follows the shown space: another space clears the selection and reads its changes.
+  followSpace(cx) {
+    const pk = this.picker;
+    const space = spaces().find((s) => s.active);
+    const folder = space ? spaceFolder(space, panes()) : null;
+    const next = space ? { key: `${space.id}\n${space.machine ?? ""}\n${folder ?? ""}`, space: space.id, on: space.machine, folder } : null;
+    if ((next?.key ?? null) === (pk.target?.key ?? null)) return;
+    const fresh = pk.target?.space !== next?.space;
+    pk.target = next;
+    pk.root = null;
+    pk.cards = [];
+    pk.error = null;
+    if (fresh) {
+      pk.hand = null;
+      pk.followed = undefined;
+      if (!checking()) this.select(null);
+    }
+    if (next) this.readChanges(cx, fresh);
   }
 
-  header(p, d, on, t) {
-    const where = `${p.on ? `${p.on}: ` : ""}${(p.root ?? "").replace(home(), "~")}`;
-    const s = d && STAGES[stage({ archived: Boolean(p.archived), schema: d.schema, done: d.tasks.done, total: d.tasks.total, agents: on.length })];
-    return v_flex().flex_none().px(24).pt(18).pb(14).gap(8).border_b(1).border_color(t.border)
-      .child(h_flex().gap(12).items_start()
-        .child(div().flex_1().min_w(0).text_size(22).font_semibold().child(p.change ?? ""))
-        .child(div().id("close").flex_none().px(6).rounded(4).cursor_pointer().text_color(t.muted)
-          .hover((st) => st.bg(t.hover).text_color(t.foreground))
-          .accessibility_label("Close").tooltip("Close")
-          .on_click(() => closeOverlay(p.overlay)).child("✕")))
-      .when(Boolean(d), (el) => el.child(h_flex().gap(10).items_center().text_color(t.muted)
-        .child(div().flex_none().px(10).py(2).rounded_full().border(1).border_color(t[s.color]).text_color(t[s.color])
-          .font_medium().text_size(12).child(s.label))
+  readChanges(cx, fresh = false) {
+    const pk = this.picker, target = pk.target;
+    if (pk.loading || !target) return;
+    pk.loading = true;
+    cx.spawn(async (cx) => {
+      try {
+        const r = await exec(command.cmd, command.args, { cwd: target.folder ?? undefined, on: target.on });
+        if (pk.target !== target) return;
+        const { root, changes } = parse(r.stdout, r.stderr);
+        const cols = board(changes, labelledAgents(agents(), terminals()));
+        pk.root = root;
+        pk.cards = COLUMNS.flatMap((c) => cols[c.id].map((card) => ({ ...card, stage: card.ready ? "ready" : c.id })));
+        pk.error = root ? null : "No OpenSpec repository here";
+        if (fresh && root) {
+          const name = this.agentChange() ?? savedPicks()[target.space];
+          const card = pk.cards.find((c) => c.name === name);
+          if (card) this.select(this.selectionOf(card));
+        }
+      } catch (e) {
+        if (pk.target === target) pk.error = String(e?.message ?? e);
+      } finally {
+        pk.loading = false;
+        cx.notify();
+      }
+    });
+  }
+
+  // The `herdr.change` label of the focused terminal, or null.
+  agentChange() {
+    const address = focused()?.terminal;
+    if (!address) return null;
+    return terminals().find((t) => t.address === address)?.labels?.["herdr.change"] || null;
+  }
+
+  // Selects the focused agent's change when its label names another one, unless a hand pick holds.
+  followAgent() {
+    const pk = this.picker;
+    if (!pk.root) return;
+    const label = this.agentChange();
+    if (label === pk.followed) return;
+    pk.followed = label;
+    if (!label || pk.hand) return;
+    const card = pk.cards.find((c) => c.name === label && !c.archived);
+    if (card) this.select(this.selectionOf(card));
+  }
+
+  selectionOf(card) {
+    const pk = this.picker;
+    return { on: pk.target.on, root: pk.root, change: card.name, archived: card.archived };
+  }
+
+  // A pick by hand: it holds against the agent's label until it picks that change again.
+  pick(card) {
+    const pk = this.picker;
+    if (!card) return;
+    this.select(this.selectionOf(card));
+    pk.hand = card.name === this.agentChange() ? null : card.name;
+    if (!checking()) localStorage.setItem("picks", JSON.stringify({ ...savedPicks(), [pk.target.space]: card.name }));
+    this.closePicker();
+  }
+
+  openPicker(cx) {
+    const pk = this.picker;
+    pk.open = true;
+    pk.at = 0;
+    this.input.set_value("");
+    this.input.focus();
+    this.readChanges(cx);
+  }
+
+  closePicker() {
+    this.picker.open = false;
+    this.input.blur();
+  }
+
+  // The cards whose name holds every word typed, in list order.
+  matches() {
+    const words = this.input.value().toLowerCase().split(/\s+/).filter(Boolean);
+    return this.picker.cards.filter((c) => words.every((w) => c.name.toLowerCase().includes(w)));
+  }
+
+  render(cx) {
+    const t = theme();
+    if (this.picker) {
+      this.followSpace(cx);
+      this.followAgent();
+    }
+    this.follow(cx);
+    const sel = this.selected();
+    const d = this.data;
+    const on = d && sel ? agentsOn(sel.change, agents(), terminals()) : [];
+    const body = this.picker?.open ? this.pickerList(t)
+      : !sel ? div().p(16).text_color(t.dim).child(this.picker?.error ?? "Select a change")
+      : !d ? div().p(16).text_color(this.error ? t.ansi1 : t.dim).child(this.error ?? "Reading the change…")
+      : v_flex().id("issue-body").flex_1().min_h(0).overflow_y_scrollbar()
+        .child(this.header(sel, d, on, t))
+        .child(this.main(d, on, t));
+    return v_flex().id("change-issue").size_full().min_h(0).overflow_hidden().text_color(t.foreground).text_size(13)
+      .when(Boolean(this.picker), (el) => el.child(this.field(sel, t)))
+      .child(body);
+  }
+
+  // The picker's field: the picked change, or the filter while the list is open.
+  field(sel, t) {
+    const pk = this.picker;
+    const shape = (el) => el.h(32).flex_none().px(10).gap(8).items_center().rounded(8).border_1().bg(t.background);
+    return div().flex_none().px(10).pt(10).pb(8).border_b(1).border_color(t.border)
+      .child(pk.open
+        ? shape(h_flex().id("pick-field").border_color(t.accent))
+          .on_key_down((e, cx) => {
+            const n = this.matches().length;
+            if (e.key === "escape") this.closePicker();
+            else if ((e.key === "down" || e.key === "up") && n) {
+              pk.at = (pk.at + (e.key === "down" ? 1 : n - 1)) % n;
+              pk.scroll.scroll_to_item(pk.at);
+            } else return;
+            cx.stop_propagation();
+            cx.notify();
+          })
+          .child(Input.new(this.input).flex_1().h_full().text_size(13).text_color(t.foreground))
+          .child(div().id("pick-close").flex_none().px(6).py(1).rounded(6).text_size(11).text_color(t.muted).cursor_pointer()
+            .hover((s) => s.bg(t.hover).text_color(t.foreground))
+            .on_click((_e, cx) => { this.closePicker(); cx.notify(); }).child("Esc"))
+        : shape(h_flex().id("pick-field").border_color(t.input).cursor_pointer())
+          .hover((s) => s.bg(t.hover))
+          .on_click((_e, cx) => { this.openPicker(cx); cx.notify(); })
+          .child(div().flex_1().min_w(0).truncate().text_color(sel ? t.foreground : t.dim).child(sel?.change ?? "Pick a change"))
+          .child(svg("mods/files/chevron-down.svg").size(12).flex_none().text_color(t.dim)));
+  }
+
+  pickerList(t) {
+    const pk = this.picker;
+    const rows = this.matches();
+    const picked = this.selected()?.change;
+    pk.at = Math.max(0, Math.min(pk.at, rows.length - 1));
+    const note = pk.error ?? (pk.loading && !pk.cards.length ? "Reading changes…" : rows.length ? null : "No change matches");
+    return v_flex().flex_1().min_h(0).px(10).py(8).gap(6)
+      .when(note !== null, (el) => el.child(div().px(4).text_size(12).text_color(pk.error ? t.ansi1 : t.dim).child(note)))
+      .when(rows.length > 0, (el) => el.child(v_flex().id("pick-list").flex_none().h(Math.min(rows.length, TALL) * ROW)
+        .overflow_y_scrollbar().track_scroll(pk.scroll)
+        .children(rows.map((card, i) => {
+          const s = STAGES[card.stage];
+          return h_flex().id(`pick-${card.archived ? "a" : "o"}-${card.name}`).flex_none().h(ROW).px(8).gap(8).items_center()
+            .rounded(7).cursor_pointer()
+            .when(i === pk.at, (r) => r.bg(t.hover)).hover((st) => st.bg(t.hover))
+            .on_click((_e, cx) => { this.pick(card); cx.notify(); })
+            .child(div().flex_1().min_w(0).truncate().when(card.name === picked, (n) => n.font_semibold()).child(card.name))
+            .when(card.total > 0, (r) => r.child(div().flex_none().text_size(11.5).text_color(t.muted).child(`${card.completed}/${card.total}`)))
+            .child(div().flex_none().text_size(11.5).text_color(t[s.color]).child(s.label));
+        }))));
+  }
+
+  header(sel, d, on, t) {
+    const where = `${sel.on ? `${sel.on}: ` : ""}${(sel.root ?? "").replace(home(), "~")}`;
+    const s = STAGES[stage({ archived: Boolean(sel.archived), schema: d.schema, done: d.tasks.done, total: d.tasks.total, agents: on.length })];
+    const share = d.tasks.total ? d.tasks.done / d.tasks.total : 0;
+    return v_flex().flex_none().px(16).pt(14).pb(12).gap(8).border_b(1).border_color(t.border)
+      .child(div().text_size(17).font_semibold().child(sel.change))
+      .child(h_flex().gap(8).items_center().text_size(12).text_color(t.muted)
+        .child(div().flex_none().px(8).py(1).rounded_full().border(1).border_color(t[s.color]).text_color(t[s.color])
+          .font_medium().child(s.label))
         .when(d.tasks.total > 0, (row) => row.child(div().flex_none().child(`${d.tasks.done} of ${d.tasks.total} tasks`)))
         .when(Boolean(d.schema), (row) => row.child(div().flex_none().text_color(t.dim).child(d.schema)))
-        .child(div().flex_1().min_w(0).truncate().text_right().text_color(t.dim).child(where))));
+        .when(Boolean(d.created), (row) => row.child(div().flex_1().min_w(0).truncate().text_right().text_color(t.dim).child(d.created))))
+      .when(d.tasks.total > 0, (el) => el.child(div().h(4).w_full().rounded(2).bg(t.border)
+        .child(div().h_full().w(`${Math.round(share * 100)}%`).rounded(2).bg(s.color === "accent" ? t.accent : t.muted))))
+      .child(div().truncate().text_size(11.5).text_color(t.dim).child(where));
   }
 
-  main(d, t) {
+  main(d, on, t) {
     const body = d.idea ?? d.proposal;
     const bodyName = d.idea ? "idea.md" : "proposal.md";
-    return v_flex().id("issue-main").flex_1().min_w(0).h_full().overflow_y_scrollbar().px(24).py(18).gap(20)
+    const heading = (text) => div().text_size(12).font_medium().text_color(t.muted).child(text);
+    const none = (text) => div().text_size(12).text_color(t.dim).child(text);
+    return v_flex().flex_none().px(16).py(14).gap(16)
+      .child(v_flex().flex_none().gap(4).child(heading("Agents"))
+        .when(on.length === 0, (el) => el.child(none("None")))
+        .children(on.map((a) => h_flex().id(`agent-${a.address}`).gap(6).px(6).py(2).items_center().rounded(6)
+          .cursor_pointer().hover((s) => s.bg(t.hover))
+          .on_click(() => run("agent.focus", { terminal: a.address }))
+          .child(div().size(8).flex_none().rounded(4).bg(t[a.status] ?? t.idle))
+          .child(div().flex_1().min_w(0).truncate().text_size(12).child(`${a.space_name} / ${a.pane_name ?? a.tab_name}`)))))
+      .child(v_flex().flex_none().gap(4).child(heading("Artifacts"))
+        .when(d.artifacts.length === 0, (el) => el.child(none("None")))
+        .when(d.artifacts.length > 0, (el) => el.child(h_flex().flex_wrap().gap(4)
+          .children(d.artifacts.map((a) => div().px(6).py(1).rounded(5).bg(t.surface).text_size(11.5).text_color(t.muted).child(a))))))
       .child(body ? this.box(bodyName, TextView.markdown("body", body).selectable(true), t)
         : div().text_color(t.dim).child("No proposal yet"))
       .when(d.tasks.total > 0, (el) => el.child(this.tasks(d.tasks, t)))
@@ -126,14 +347,14 @@ export default class ChangeIssue extends View {
   // A bordered card with a file name strip on top, like a comment on an issue.
   box(name, content, t) {
     return v_flex().flex_none().w_full().rounded(8).border(1).border_color(t.border).overflow_hidden()
-      .child(div().px(14).py(7).bg(t.surface).border_b(1).border_color(t.border).text_size(12).text_color(t.muted).child(name))
-      .child(div().px(16).py(12).child(content));
+      .child(div().px(12).py(6).bg(t.surface).border_b(1).border_color(t.border).text_size(12).text_color(t.muted).child(name))
+      .child(div().px(12).py(10).child(content));
   }
 
   tasks(tasks, t) {
-    return v_flex().flex_none().gap(10)
+    return v_flex().flex_none().gap(8)
       .child(h_flex().gap(8).items_center()
-        .child(div().font_semibold().text_size(15).child("Tasks"))
+        .child(div().font_semibold().text_size(14).child("Tasks"))
         .child(div().text_color(t.muted).child(`${tasks.done} of ${tasks.total}`)))
       .children(tasks.groups.map((g, gi) => v_flex().id(`group-${gi}`).flex_none().gap(4)
         .when(g.title !== null, (el) => el.child(div().font_medium().pt(4).child(g.title)))
@@ -147,31 +368,12 @@ export default class ChangeIssue extends View {
   fold(key, title, text, t) {
     const open = this.opened.has(key);
     return v_flex().flex_none().w_full().rounded(8).border(1).border_color(t.border).overflow_hidden()
-      .child(h_flex().id(`fold-${key}`).px(12).py(7).gap(8).items_center().bg(t.surface).cursor_pointer()
+      .child(h_flex().id(`fold-${key}`).px(12).py(6).gap(8).items_center().bg(t.surface).cursor_pointer()
         .hover((s) => s.bg(t.hover))
         .on_click((_e, cx) => { if (open) this.opened.delete(key); else this.opened.add(key); cx.notify(); })
         .child(svg(`mods/files/chevron-${open ? "down" : "right"}.svg`).size(12).flex_none().text_color(t.dim))
         .child(div().font_medium().child(title)))
-      .when(open, (el) => el.child(div().px(16).py(12).border_t(1).border_color(t.border)
+      .when(open, (el) => el.child(div().px(12).py(10).border_t(1).border_color(t.border)
         .child(TextView.markdown(`md-${key}`, text).selectable(true))));
-  }
-
-  side(p, d, on, t) {
-    const heading = (text) => div().text_size(12).font_medium().text_color(t.muted).child(text);
-    const none = (text) => div().text_size(12).text_color(t.dim).child(text);
-    return v_flex().id("issue-side").w(240).flex_none().h_full().overflow_y_scrollbar().px(16).py(18).gap(18)
-      .border_l(1).border_color(t.border)
-      .child(v_flex().gap(6).child(heading("Agents"))
-        .when(on.length === 0, (el) => el.child(none("None")))
-        .children(on.map((a) => h_flex().id(`agent-${a.address}`).gap(6).px(6).py(3).items_center().rounded(6)
-          .cursor_pointer().hover((s) => s.bg(t.hover))
-          .on_click(() => { run("agent.focus", { terminal: a.address }); closeOverlay(p.overlay); })
-          .child(div().size(8).flex_none().rounded(4).bg(t[a.status] ?? t.idle))
-          .child(div().flex_1().min_w(0).truncate().text_size(12).child(`${a.space_name} / ${a.pane_name ?? a.tab_name}`)))))
-      .child(v_flex().gap(6).child(heading("Artifacts"))
-        .when(d.artifacts.length === 0, (el) => el.child(none("None")))
-        .children(d.artifacts.map((a) => div().text_size(12).child(a))))
-      .child(v_flex().gap(6).child(heading("Created"))
-        .child(d.created ? div().text_size(12).child(d.created) : none("Unknown")));
   }
 }
