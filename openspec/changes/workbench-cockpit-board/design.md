@@ -45,9 +45,14 @@ renders Markdown with `TextView.markdown`.
 - **One viewer for files.** `remote-links` becomes the file viewer for all terminals. It
   copies remote files into a cache under the herdr-app home, so `image()` can show them,
   and opens other types with `open` on macOS and `xdg-open` elsewhere.
-- **Markdown images by splitting.** If `TextView.markdown` does not load images, the
-  viewer splits the text at image lines and puts an `image()` between the parts. Task
-  2.1 settles which applies.
+- **Markdown images by splitting.** `TextView.markdown` in herdr-app 0.1.21 draws no
+  images, whether the path is relative to the herdr-app home, absolute or a `file:` URL.
+  The viewer splits the text at each relative image and puts an `image()` between the
+  parts. An `image()` reserves no height of its own, so the viewer reads each image's
+  size (`file` for raster images, the SVG's attributes) and sizes its box.
+- **One cache folder per click.** `image()` keeps showing the file it first loaded from a
+  path, even after the file changes. Each click copies into a fresh folder, and a copy
+  older than a day goes on the next click.
 - **The explorer and the Helix glue go.** The cockpit column and the read-only popup
   replace them. The three copies of `editor.js` go with them.
 - **Look: soft cards with visible borders.** A sans UI font, rounded blocks on a canvas

@@ -14,11 +14,11 @@
 
 ## 2. File viewer
 
-- [ ] 2.1 Probe whether `TextView.markdown` shows images from the herdr-app home; verify by a probe mod and record the answer in this file's design
+- [x] 2.1 Probe whether `TextView.markdown` shows images from the herdr-app home; verify by a probe mod and record the answer in this file's design
 - [ ] 2.2 Move the copy cache under the herdr-app home and take local files too; verify a Ctrl-click on a local and a remote PNG
-- [ ] 2.3 Show images and Markdown with relative images in a popup; verify with a remote README that references an SVG
+- [x] 2.3 Show images and Markdown with relative images in a popup; verify with a remote README that references an SVG
 - [ ] 2.4 Open other types with `open` on macOS and `xdg-open` elsewhere; verify a PDF opens on vasa
-- [ ] 2.5 Update the `remote-links` paragraph in `herdr/README.md`; verify `prose-check` passes
+- [x] 2.5 Update the `remote-links` paragraph in `herdr/README.md`; verify `prose-check` passes
 
 ## 3. Board
 
