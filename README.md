@@ -60,7 +60,7 @@ ones.
 
 `modules.homeManager.claude` installs the Claude Code setup from `claude/`: one
 directory per feature, each bringing its skills, commands, hooks, rules and the
-CLIs they call. The skill `devkit:devkit` has the procedures: a new project,
+CLIs they call. The skill `devkit:project` has the procedures: a new project,
 moving a repository onto devkit, adding a tool or a template, and handling a
 failed `just check`.
 Each template carries an `AGENTS.md` for agents that read no user-scope rules.

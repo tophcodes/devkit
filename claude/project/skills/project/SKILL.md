@@ -1,5 +1,5 @@
 ---
-name: devkit
+name: project
 description: Set up or change the tooling of one of Toph's own repositories with devkit, the shared flake-parts module and templates. Use when starting a new project, moving an existing repository onto devkit, adding a tool under tools/, adding a template for a new language to devkit, or when `just check` fails on formatting, typos, statix, deadnix, shellcheck or prose-check. Not for HAUSGOLD or other team repositories, which keep their own tooling.
 ---
 
