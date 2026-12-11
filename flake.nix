@@ -76,6 +76,7 @@
           jj-where = pkgs.callPackage ./packages/jj-where/package.nix {};
           claude-statusline = pkgs.callPackage ./packages/claude-statusline/package.nix {inherit jj-where;};
           claude-herdr-status = pkgs.callPackage ./packages/claude-herdr-status/package.nix {};
+          herdr-claim = pkgs.callPackage ./packages/herdr-claim/package.nix {};
           system-diff = pkgs.callPackage ./packages/system-diff/package.nix {};
           pt = pkgs.callPackage ./packages/pt/package.nix {};
           openspec-skills = pkgs.callPackage ./packages/openspec-skills/package.nix {};

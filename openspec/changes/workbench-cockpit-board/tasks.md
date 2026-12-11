@@ -30,7 +30,7 @@
 
 ## 4. Monitor
 
-- [ ] 4.1 Add `herdr-claim <change> <task-id>...`, which sets `herdr.tasks` on the caller's terminal; verify with `hc get <t> --json` after a call
+- [x] 4.1 Add `herdr-claim <change> <task-id>...`, which sets `herdr.tasks` on the caller's terminal; verify with `hc get <t> --json` after a call
 - [ ] 4.2 Add the apply guidance that calls `herdr-claim` to the `operations` of devkit's and the templates' `openspec/config.yaml`; verify an apply run in devkit sets the label
 - [ ] 4.3 Add the monitor mod with state, waiting-for-input mark and progress; verify `herdr-app check` and a waiting agent in a hidden tab
 

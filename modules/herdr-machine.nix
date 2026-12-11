@@ -1,6 +1,7 @@
 # NixOS module for a machine the herdr workbench's tabs run on (herdr/ in this
 # repository). The mods run hx, jj and git there through herdr-core, so this
-# installs them, with the Helix from overlays.helix. Every Claude Code session
+# installs them, with the Helix from overlays.helix, and herdr-claim, with which
+# an agent declares the OpenSpec tasks it works on. Every Claude Code session
 # on the machine reports to herdr-core through claude-herdr-status, from a
 # managed settings drop-in. With `devkit.herdr.core.users` set, a user unit
 # starts each listed user's core at boot.
@@ -81,7 +82,7 @@ in {
 
   config = lib.mkMerge [
     {
-      environment.systemPackages = [packages.helix pkgs.jujutsu pkgs.git musterPackage];
+      environment.systemPackages = [packages.helix packages.herdr-claim pkgs.jujutsu pkgs.git musterPackage];
 
       environment.etc."claude-code/managed-settings.d/60-herdr.json".text = builtins.toJSON {
         inherit (packages.claude-herdr-status) hooks;
