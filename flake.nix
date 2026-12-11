@@ -90,6 +90,14 @@
           pkgs.linkFarmFromDrvs "template-python"
           (builtins.attrValues (templateFlake ./templates/python).checks.${system});
 
+        # Runs the node tests of the herdr mods. file-finder's listing calls jj, git and ripgrep.
+        checks.herdr-mods = pkgs.runCommand "herdr-mods" {nativeBuildInputs = [pkgs.nodejs pkgs.git pkgs.jujutsu pkgs.ripgrep];} ''
+          export HOME=$TMPDIR
+          cd ${./herdr/mods}
+          node --test $(find . -name '*.test.mjs')
+          touch $out
+        '';
+
         # Evaluates modules.nixos.herdr on a container and checks the files and
         # variables it renders for muster.
         checks.herdr-machine = let
