@@ -8,14 +8,17 @@
 // repository refreshes when anything under `openspec/` changes, a remote one polls.
 // A click on an agent focuses it; a click elsewhere on a card selects the change: shared
 // `change-board.selected` holds `{ on, root, change, archived }`, which the `change-issue`
-// block beside the board shows. A selection outside the shown repository, or of a change it
-// no longer lists, is cleared once the changes are read.
+// block beside the board shows; a click on the selected card clears it. That block is hidden
+// while no change of the shown repository is selected. A selection outside the shown
+// repository, or of a change it no longer lists, is cleared once the changes are read.
 import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
 import { agents, exec, home, panes, run, setShared, shared, spaces, terminals, theme, watchFolder, window } from "herdr";
 import { COLUMNS, board, command, labelledAgents, parse, spaceFolder } from "./board.js";
 
 const SELECTED = "change-board.selected";
+// The layout block that shows the selected change beside the board.
+const DETAIL = "board-detail";
 const PROJECT = "change-board.project";
 
 // The registered projects (wb-side's shared `wb.projects`): `{ id, name, color, icon }` and more.
@@ -153,6 +156,7 @@ export default class ChangeBoard extends View {
     const pid = shared(PROJECT)?.project;
     const projects = shared(PROJECTS);
     const project = pid && Array.isArray(projects) ? projects.find((p) => p?.id === pid) : null;
+    this.showDetail(Boolean(selected));
 
     return v_flex().id("change-board").size_full().min_h(0).overflow_hidden().text_size(13).text_color(t.foreground)
       .child(h_flex().h(32).flex_none().px(14).gap(8).items_center().text_size(12.5)
@@ -175,8 +179,17 @@ export default class ChangeBoard extends View {
         .children(cards.map((card) => this.card(card, card.name === selected, t))));
   }
 
-  select(card) {
-    setShared(SELECTED, { on: this.target.on, root: this.root, change: card.name, archived: card.archived });
+  // A click on the selected card clears the selection.
+  select(card, selected) {
+    setShared(SELECTED, selected ? null : { on: this.target.on, root: this.root, change: card.name, archived: card.archived });
+  }
+
+  // The `board-detail` block beside the board shows only while a change of the shown
+  // repository is selected; without one the board takes the full width.
+  showDetail(shown) {
+    if (this.detailShown === shown) return;
+    this.detailShown = shown;
+    run(shown ? "layout.show" : "layout.hide", { id: DETAIL });
   }
 
   card(card, selected, t) {
@@ -188,7 +201,7 @@ export default class ChangeBoard extends View {
     return v_flex().id(id).flex_none().w_full().p(10).gap(6).rounded(10).border(1)
       .border_color(card.ready ? t.accent : t.border).bg(selected ? t.selected : t.raised).cursor_pointer()
       .hover((s) => s.border_color(card.ready ? t.accent : t.input))
-      .on_click(() => this.select(card))
+      .on_click(() => this.select(card, selected))
       .child(div().font_semibold().truncate().child(card.name))
       .when(card.total > 0, (el) => el
         .child(h_flex().gap(8).items_center()
