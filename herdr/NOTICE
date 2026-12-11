@@ -41,3 +41,9 @@ LICENSES/MIT-quick-actions.txt.
 
 - mods/quick-actions/*.js are modified from its quick-actions mod, and
   mods/quick-actions/*.svg are its icons.
+
+
+- mods/agent-chat/blocks.js is a copy of its herdr-app mod's `blocks.js`.
+- mods/agent-chat/metrics.js, estimate.js, mdblocks.js, composer.js and main.js
+  are modified from its herdr-app mod's `metrics.js`, `estimate.js`,
+  `mdblocks.js`, `composer.js` and `chat.js`.

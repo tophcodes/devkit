@@ -7,12 +7,12 @@
 
 ## 2. Session in a terminal
 
-- [ ] 2.1 Start the headless session in a herdr-core terminal on the space's machine, in the space's folder; verify with `hc ls` that it runs there
+- [x] 2.1 Start the headless session in a herdr-core terminal on the space's machine, in the space's folder; verify with `hc ls` that it runs there
 - [ ] 2.2 Report the session's state as OSC 7501 and its repository labels, as `claude-herdr-status` does for a TUI session; verify the agents list shows the session with its state
 
 ## 3. Conversation view
 
-- [ ] 3.1 Add the `agent-chat` mod with message bubbles and an input field, fed from the fixture; verify `herdr-app check herdr/mods/agent-chat` passes
+- [x] 3.1 Add the `agent-chat` mod with message bubbles and an input field, fed from the fixture; verify `herdr-app check herdr/mods/agent-chat` passes
 - [ ] 3.2 Connect the mod to a live session: Enter sends a user message, streamed parts grow one bubble; verify by a round trip in the running window
 - [ ] 3.3 Show tool calls as collapsed entries that expand to input and result; verify with a file edit in a live session
 
