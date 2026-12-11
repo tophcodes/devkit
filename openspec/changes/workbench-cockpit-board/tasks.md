@@ -8,9 +8,9 @@
 
 ## 1. Agent labels
 
-- [ ] 1.1 Set and clear `herdr.change` in `claude-herdr-status` from the session's jj workspace or bookmark; verify with `hc get <t> --json` in a workspace named after a change and in the main checkout
-- [ ] 1.2 Add written change names to `herdr.touched` for sessions without a change label; verify by editing a change's `tasks.md` from the main checkout
-- [ ] 1.3 Describe the new labels in the script's header comment; verify `prose-check` passes
+- [x] 1.1 Set and clear `herdr.change` in `claude-herdr-status` from the session's jj workspace or bookmark; verify with `hc get <t> --json` in a workspace named after a change and in the main checkout
+- [x] 1.2 Add written change names to `herdr.touched` for sessions without a change label; verify by editing a change's `tasks.md` from the main checkout
+- [x] 1.3 Describe the new labels in the script's header comment; verify `prose-check` passes
 
 ## 2. File viewer
 

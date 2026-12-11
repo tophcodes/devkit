@@ -20,6 +20,14 @@
 # - `herdr.bases`: `<repository>=<commit>` per repository written to,
 #   separated by ":": where it stood before the session's first write. The
 #   explorer diffs from there by default.
+# - `herdr.change`: the OpenSpec change the session works on, set at the
+#   start and after each write, and removed when there is none. In a jj
+#   repository at `herdr.folder`, it is the first of these names that has a
+#   folder in `openspec/changes/`: the local bookmarks on
+#   `heads(::@ & bookmarks() & ~::trunk())`, the nearest bookmarked commits
+#   at or below @ that trunk does not contain, then the workspace name.
+# - `herdr.touched`: the changes a session without `herdr.change` wrote a
+#   file in, under `openspec/changes/<name>/`, newest first, separated by ":".
 #
 # Usage: claude-herdr-status <state> [kind], with the hook input on stdin.
 state="$1"
@@ -37,6 +45,7 @@ repo_of() {
 event="$(jq -r '.hook_event_name // empty' <<<"$input" 2>/dev/null || true)"
 tool="$(jq -r '.tool_name // empty' <<<"$input" 2>/dev/null || true)"
 folder=""
+file=""
 case "$event:$tool" in
   SessionStart:*)
     cwd="$(jq -r '.cwd // empty' <<<"$input" 2>/dev/null || true)"
@@ -53,6 +62,34 @@ if [ -n "$folder" ] && command -v hc >/dev/null; then
   seen="$(jq -r '."herdr.folders" // empty' <<<"$labels")"
   folders="$(printf '%s\n%s\n' "$folder" "${seen//:/$'\n'}" | awk 'NF && !s[$0]++' | head -8 | paste -sd:)"
   set -- "herdr.folder=$folder" "herdr.folders=$folders"
+
+  # One jj call lists the candidate names, bookmarks tagged `b` and the
+  # workspace tagged `w`; a stable sort puts the bookmarks first.
+  change=""
+  if command -v jj >/dev/null && [ -d "$folder/.jj" ] && [ -d "$folder/openspec/changes" ]; then
+    names="$(jj log -R "$folder" --ignore-working-copy --no-graph \
+      -r '@ | heads(::@ & bookmarks() & ~::trunk())' \
+      -T 'local_bookmarks.map(|b| "b " ++ b.name() ++ "\n").join("")
+        ++ if(current_working_copy, working_copies.map(|w| "w " ++ w.name() ++ "\n").join(""))' \
+      2>/dev/null | sort -s -k1,1 | cut -d' ' -f2- || true)"
+    while IFS= read -r name; do
+      if [[ -n $name && $name != */* && $name != archive ]] && [ -d "$folder/openspec/changes/$name" ]; then
+        change="$name"
+        break
+      fi
+    done <<<"$names"
+  fi
+  set -- "$@" "herdr.change=$change"
+
+  rel="${file##*/openspec/changes/}"
+  if [ -z "$change" ] && [ "$rel" != "$file" ] && [[ $rel == */* ]]; then
+    name="${rel%%/*}"
+    if [ "$name" != archive ] && [ -d "$folder/openspec/changes/$name" ]; then
+      touched="$(jq -r '."herdr.touched" // empty' <<<"$labels")"
+      touched="$(printf '%s\n%s\n' "$name" "${touched//:/$'\n'}" | awk 'NF && !s[$0]++' | paste -sd:)"
+      set -- "$@" "herdr.touched=$touched"
+    fi
+  fi
 
   # The first write into a repository records where it stood before:
   # jj's @ from its last snapshot (@- when that was empty), git's HEAD.
