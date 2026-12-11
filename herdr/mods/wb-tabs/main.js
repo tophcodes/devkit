@@ -1,7 +1,7 @@
 // The rail at the window's right edge, started from Herdr's shipped sheet-tabs mod (cloned with
 // mod.clone from herdr-app 0.1.21). The layout gives it `{ part: "rail" }`. Top to bottom: the
 // window buttons where the window draws none of its own, the button that shows a hidden
-// sidebar, and the panel buttons (Files, Changes, OpenSpec) that show one of `panel-body`'s
+// sidebar, and the panel buttons (Files, Changes, OpenSpec, Artifacts) that show one of `panel-body`'s
 // children in the right panel or hide it. The panel buttons are left out while the view stack
 // shows the board, which has no panel. The rail also keeps the sidebar's fold mode and the
 // left margin in step, brings the tabs back when the shown tab changes, and restores each
@@ -16,6 +16,7 @@ const PANELS = [
   { id: "files", label: "Files", icon: "mods/files/file.svg" },
   { id: "changes", label: "Changes", icon: "mods/changes/changes.svg" },
   { id: "openspec", label: "OpenSpec", icon: "mods/wb-tabs/openspec.svg" },
+  { id: "artifacts", label: "Artifacts", icon: "mods/wb-tabs/artifacts.svg" },
 ];
 
 const showView = child => run("layout.select", { stack: "view", child });
@@ -126,8 +127,8 @@ export default class Rail extends View {
       run(sidebar?.hidden ? "layout.show" : "layout.hide", { id: "sheet-left-margin" });
     const boardShown = findNode(root, "view")?.active === "board-view";
     this.syncView(space, selected, boardShown);
-    // The welcome writes shared "workspace.panels" and offers only Files and Changes, so OpenSpec is always enabled.
-    const enabled = [...new Set([...(shared("workspace.panels") ?? ["files", "changes"]), "openspec"])];
+    // The welcome writes shared "workspace.panels" and offers only Files and Changes, so OpenSpec and Artifacts are always enabled.
+    const enabled = [...new Set([...(shared("workspace.panels") ?? ["files", "changes"]), "openspec", "artifacts"])];
     const panel = findNode(root, "panel"), body = findNode(root, "panel-body");
     this.syncPanel(space, panel, body, enabled, cx);
 

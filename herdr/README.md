@@ -68,7 +68,8 @@ runs along the bottom. This folder mirrors the herdr-app home
   issue in one column: the stage and task progress, the agents labelled with
   the change, its artifacts, the proposal, the tasks as a checklist, and the
   design and spec deltas. change-board and change-issue hold `board.js`; keep
-  the copies identical.
+  the copies identical. A fourth panel button, Artifacts, shows
+  `mods/session-artifacts` in the right panel.
 - `mods/remote-links`: the layout's file viewer and link handler. A Ctrl-click
   on a file in any terminal, on this machine or another one, opens an image, a
   Markdown file or a text file in a dialog: the Markdown file with its relative
