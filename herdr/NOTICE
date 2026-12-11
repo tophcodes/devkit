@@ -11,7 +11,7 @@ LICENSES/Apache-2.0.txt.
 - mods/file-finder/match.js and mods/file-finder/list.js are modified from its
   go-to-file mod.
 - mods/explorer/lanes.js is a modified copy of the `lanes.js` of its git-panel
-  mod.
+  mod; mods/jj-history/lanes.js is an identical copy of that file.
 - mods/diff-view/wrap.js and mods/diff-view/syntax.js are copies of the files
   of the same name in its git-diff mod; mods/diff-view/diff.js and
   mods/diff-view/wrap.test.mjs are modified copies of `diff.js` and
@@ -22,9 +22,11 @@ The NOTICE file of herdr-powertools carries this attribution for these files:
   Herdr Power Tools
   Copyright 2026 Stefano Ginella
 
-Flockbook (https://github.com/minchenlee/flockbook)
+flockbook (https://github.com/minchenlee/flockbook)
 Copyright (c) 2026 Minchen Lee
 Licensed under the MIT License; the full text is in LICENSES/MIT.txt.
 
 - mods/wb-topbar/main.js is modified from the top bar of its herdr-app mod
   (mods/flockbook/top.js).
+- The function `onScreen` in mods/jj-history/rows.js is adapted from `onPath`
+  in the `state.js` of its herdr-app mod.
