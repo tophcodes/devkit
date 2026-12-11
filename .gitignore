@@ -3,3 +3,5 @@ result
 # herdr-app writes these into every mod folder.
 herdr/mods/*/jsconfig.json
 herdr/mods/*/*.d.ts
+# The Python test runs write bytecode next to the sources.
+__pycache__/

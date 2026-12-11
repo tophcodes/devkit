@@ -40,6 +40,7 @@
     "wb-tabs"
     "change-issue"
     "session-artifacts"
+    "context-facey"
   ];
 in {
   options.devkit.herdr.checkout = lib.mkOption {

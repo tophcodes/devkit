@@ -66,3 +66,17 @@ LICENSES/MIT-context-monitor.txt.
 
 - mods/sb-context/main.js is modified from its context-monitor mod's
   `main.js`, and mods/sb-context/database.svg is that mod's icon.
+
+herdr-context-facey (https://github.com/no-complect/herdr-context-facey)
+Copyright (c) 2026 David Thomason
+Licensed under the MIT License; the full text is in LICENSES/MIT-context-facey.txt.
+
+- mods/context-facey/model.js and visibility.js are copies of the files of the
+  same name in its herdr-context-facey mod; mods/context-facey/main.js,
+  target.js, session-controller.js and reader-client.js are modified from
+  them, and mods/context-facey/context.svg is its icon.
+- mods/context-facey/*.test.mjs are modified from its `tests/*.test.mjs`.
+- The Python reader in packages/context-facey-reader of this repository
+  (`inspect_session.py` and `reader/`) is a copy of the mod's reader; its
+  `tests/` are copies of the repository's Python tests, with paths
+  fitted to the package.

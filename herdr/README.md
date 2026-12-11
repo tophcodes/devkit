@@ -158,6 +158,23 @@ runs along the bottom. This folder mirrors the herdr-app home
   shared state `session-artifacts.pins`. It holds copies of `link.js`,
   `markdown.js` and `text.js` from `mods/remote-links`; keep the copies
   identical.
+- `mods/context-facey`: the Context panel, the fifth panel button of the rail
+  and the second of the session's. It shows what the focused agent's session
+  has put into its context, as recorded in the session's history: an estimated
+  token count per category (prompts, tool calls, tool results, replies,
+  compaction), a timeline of the events with a search and a Largest sort, and
+  a preview of the clicked event's text. Replay through an event shows the
+  breakdown and the input tokens the model reported as of that event; live
+  usage stays with the status bar's sb-context and sb-model segments. Expand
+  opens the panel as a dialog. The panel runs `context-facey-reader` on the
+  agent's machine every five seconds while it is on screen. For a Claude Code
+  session it passes the transcript its terminal's `claude.transcript` label
+  names; for other sessions, or a session picked by hand, the reader finds
+  the history file. `packages/context-facey-reader` holds that reader, a
+  Python program that reads Claude Code, Codex, Grok Build and Antigravity
+  CLI histories, and modules.nixos.herdr installs it. `target.js` (which
+  session and machine), `session-controller.js` (requests and replay) and
+  `model.js` (categories and totals) hold the logic its tests cover.
 - `keys.json`: the `layout:workbench` section, merged into the herdr-app
   `keys.json`. herdr-app and Toph edit that file, so it stays a real file.
 

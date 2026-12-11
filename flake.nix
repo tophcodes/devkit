@@ -77,6 +77,8 @@
           claude-statusline = pkgs.callPackage ./packages/claude-statusline/package.nix {inherit jj-where;};
           claude-herdr-status = pkgs.callPackage ./packages/claude-herdr-status/package.nix {};
           herdr-claim = pkgs.callPackage ./packages/herdr-claim/package.nix {};
+          # The Context panel's session reader; its build runs the reader's tests.
+          context-facey-reader = pkgs.callPackage ./packages/context-facey-reader/package.nix {};
           system-diff = pkgs.callPackage ./packages/system-diff/package.nix {};
           pt = pkgs.callPackage ./packages/pt/package.nix {};
           wl-clipboard-session = pkgs.callPackage ./packages/wl-clipboard-session/package.nix {};
@@ -91,6 +93,8 @@
         checks.template-python =
           pkgs.linkFarmFromDrvs "template-python"
           (builtins.attrValues (templateFlake ./templates/python).checks.${system});
+
+        checks.context-facey-reader = self.packages.${system}.context-facey-reader;
 
         # Runs the node tests of the herdr mods and layout. file-finder's listing calls jj, git and ripgrep.
         checks.herdr-mods = pkgs.runCommand "herdr-mods" {nativeBuildInputs = [pkgs.nodejs pkgs.git pkgs.jujutsu pkgs.ripgrep];} ''

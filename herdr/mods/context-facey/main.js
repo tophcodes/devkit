@@ -1,0 +1,791 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 David Thomason
+// Modified from main.js of the herdr-context-facey mod (https://github.com/no-complect/herdr-context-facey).
+//
+// The Context panel of the workbench's right panel: the captured context of the focused agent's
+// session, by category and event, read by context-facey-reader on the agent's machine. The
+// panel shows no live usage gauge, since the status bar's sb-context and sb-model segments show the
+// used percent and the model; the gauge appears while replaying, with the usage recorded up to
+// the replayed event. Expand opens the same mod as a dialog.
+
+import { View, div, svg, uniform_list } from "gpui-kit";
+import { h_flex, v_flex, Input, InputState, Editor, EditorState, Scrollbar } from "gpui-base";
+import {
+  exec,
+  focused,
+  panes,
+  spaces,
+  terminals,
+  layout,
+  props,
+  theme,
+  settings,
+  openOverlay,
+  closeOverlay,
+} from "herdr";
+import {
+  categories,
+  categoryOf,
+  formatCount,
+  selectEvents,
+  estimatedTotals,
+  reportedUsageAt,
+  selectVisibleEvents,
+  usagePresentation,
+} from "./model.js";
+import { layoutVisibility } from "./visibility.js";
+import { focusedSession, providerNames } from "./target.js";
+import { SessionController } from "./session-controller.js";
+import { createReader } from "./reader-client.js";
+
+const MOD = "context-facey";
+// Copies share this module, so keyboard-opened dialogs can inherit the panel's
+// selected session without persisting an attachment or any conversation text.
+let panelInstance = null;
+
+export default class ContextInspector extends View {
+  init(_props, cx) {
+    const options = props() ?? {};
+    this.session = new SessionController(createReader(exec));
+    const attachment = options.overlay ? panelInstance?.attachment() : null;
+    this.expandedTarget = options.target ?? attachment?.target;
+    this.width = props()?.overlay ? 1100 : 450;
+    this.filter = null;
+    this.sort = "timeline";
+    this.history = false;
+    const selectedPath =
+      options.selectedPath ??
+      (this.expandedTarget?.address === attachment?.target?.address
+        ? attachment?.selectedPath
+        : null);
+    if (selectedPath && this.expandedTarget?.address) {
+      this.session.manual[this.expandedTarget.address] = selectedPath;
+    }
+    if (!options.overlay) panelInstance = this;
+    this.picker = false;
+    this.about = false;
+    this.closed = false;
+    this.search = InputState.new({ placeholder: "Filter events…" });
+    this.query = "";
+    this.search.on("change", (_e, cx) => {
+      this.query = this.search.value().toLowerCase();
+      cx.notify();
+    });
+    cx.timer.every(5000, (cx) => this.refresh(cx));
+    this.refresh(cx);
+  }
+
+  close() {
+    this.closed = true;
+    this.session.close();
+    this.code?.release();
+    if (panelInstance === this) panelInstance = null;
+  }
+
+  target() {
+    if (props()?.target) return props().target;
+    if (this.expandedTarget) return this.expandedTarget;
+    this.lastTarget = focusedSession(focused(), panes(), terminals(), this.lastTarget, spaces());
+    return this.lastTarget;
+  }
+
+  attachment() {
+    const target = this.target();
+    return { target, selectedPath: this.session.manual[target?.address] };
+  }
+
+  visible() {
+    if (props()?.overlay) return true;
+    if (props()?.pane) {
+      const allPanes = panes();
+      const pane = allPanes.find((candidate) => candidate.pane === props().pane);
+      return Boolean(
+        pane &&
+        pane.tab === focused()?.tab &&
+        !allPanes.some(
+          (candidate) =>
+            candidate.tab === pane.tab && candidate.zoomed && candidate.pane !== pane.pane,
+        ),
+      );
+    }
+    return layoutVisibility(layout(), MOD, props()?.blockId) !== false;
+  }
+
+  syncPreview() {
+    const key =
+      this.session.pinned !== null && this.session.details !== null ? this.session.detailKey : null;
+    const text = key ? this.session.details : null;
+    if (key === this.codeKey && text === this.codeText) return;
+    this.code?.release();
+    this.code = null;
+    this.codeKey = key;
+    this.codeText = text;
+    if (key) {
+      this.code = EditorState.new({
+        language: "text",
+        value: text,
+        readonly: true,
+        font_family: settings().font_family,
+        font_size: 12,
+      });
+    }
+  }
+
+  refresh(cx, force = false) {
+    if (this.closed || (!force && !this.visible())) return;
+    const pending = this.session.refresh(this.target(), force);
+    this.syncPreview();
+    cx.spawn(async (cx) => {
+      await pending;
+      if (this.closed) return;
+      this.syncPreview();
+      cx.notify();
+    });
+  }
+
+  inspect(event, cx) {
+    const pending = this.session.inspect(event);
+    this.syncPreview();
+    cx.spawn(async (cx) => {
+      await pending;
+      if (this.closed) return;
+      this.syncPreview();
+      cx.notify();
+    });
+    cx.notify();
+  }
+
+  expand() {
+    openOverlay({
+      mod: MOD,
+      kind: "dialog",
+      width: 1120,
+      height: 760,
+      props: this.attachment(),
+    });
+  }
+
+  button(id, text, action, on = false) {
+    const t = theme();
+    return div()
+      .id(id)
+      .px(8)
+      .py(4)
+      .rounded(3)
+      .cursor_pointer()
+      .text_size(11)
+      .bg(on ? t.selected : t.surface)
+      .text_color(on ? t.foreground : t.muted)
+      .hover((s) => s.bg(t.hover).text_color(t.foreground))
+      .on_click((_e, cx) => {
+        action(cx);
+        cx.notify();
+      })
+      .child(text);
+  }
+
+  gauge(usage) {
+    const t = theme();
+    const presentation = usagePresentation(usage, this.session.cutoff);
+    const color =
+      presentation.severity === "critical"
+        ? t.ansi1
+        : presentation.severity === "warning"
+          ? t.ansi3
+          : t.ansi2;
+    return v_flex()
+      .gap(6)
+      .child(
+        h_flex()
+          .justify_between()
+          .items_end()
+          .gap(8)
+          .child(div().text_color(t.muted).text_size(11).child(presentation.label))
+          .child(
+            div().text_size(22).font_semibold().text_color(color).child(presentation.inputText),
+          ),
+      )
+      .child(
+        h_flex()
+          .justify_between()
+          .gap(8)
+          .text_size(11)
+          .text_color(t.dim)
+          .child(
+            div()
+              .flex_1()
+              .min_w(0)
+              .truncate()
+              .tooltip(this.session.data?.model || "")
+              .child(this.session.data?.model || "Model not recorded"),
+          )
+          .child(div().flex_none().child(presentation.windowText)),
+      )
+      .child(
+        div()
+          .h(5)
+          .w_full()
+          .rounded(2)
+          .bg(t.border)
+          .when(presentation.percentage !== null, (el) =>
+            el.child(div().h_full().rounded(2).w(presentation.fill).bg(color)),
+          ),
+      )
+      .child(div().text_size(10).text_color(t.dim).child(presentation.note));
+  }
+
+  breakdown(events, cx) {
+    const t = theme(),
+      { counts, sum } = estimatedTotals(events);
+    const active = categories.filter((c) => counts[c.id]);
+    const chip = (c) =>
+      this.button(
+        `category-${c.id}`,
+        `${c.label}  ~${formatCount(counts[c.id])}`,
+        () => {
+          this.filter = this.filter === c.id ? null : c.id;
+        },
+        this.filter === c.id,
+      );
+    const legend =
+      this.width < 400
+        ? v_flex()
+            .gap(2)
+            .children(
+              Array.from({ length: Math.ceil(active.length / 2) }, (_, i) =>
+                h_flex()
+                  .gap(3)
+                  .children(
+                    active
+                      .slice(i * 2, i * 2 + 2)
+                      .map((c) => chip(c).flex_1().min_w(0).px(3).py(3).text_size(9).truncate()),
+                  ),
+              ),
+            )
+        : h_flex().gap(5).flex_wrap().children(active.map(chip));
+    return v_flex()
+      .gap(8)
+      .child(
+        (this.width < 400 ? v_flex().gap(3) : h_flex().justify_between().gap(8))
+          .text_size(11)
+          .child(
+            div()
+              .text_color(t.muted)
+              .child(
+                this.session.data?.partial
+                  ? "CAPTURED TEXT · ESTIMATED · PARTIAL"
+                  : "CAPTURED TEXT · ESTIMATED",
+              ),
+          )
+          .child(
+            div()
+              .text_color(t.foreground)
+              .child(`~${formatCount(sum)} tokens`),
+          ),
+      )
+      .child(
+        h_flex()
+          .id("context-category-bar")
+          .h(18)
+          .w_full()
+          .rounded(3)
+          .overflow_hidden()
+          .bg(t.surface)
+          .children(
+            active.map((c) =>
+              div()
+                .id(`bar-${c.id}`)
+                .h_full()
+                .w(`${(counts[c.id] / sum) * 100}%`)
+                .flex_none()
+                .bg(c.color)
+                .cursor_pointer()
+                .tooltip(`${c.label}: ~${formatCount(counts[c.id])} estimated tokens`)
+                .on_click((_e, cx) => {
+                  this.filter = this.filter === c.id ? null : c.id;
+                  cx.notify();
+                }),
+            ),
+          ),
+      )
+      .child(legend)
+      .when(Boolean(this.filter), (el) =>
+        el.child(
+          this.button("context-reset-filter", "Show all categories", () => {
+            this.filter = null;
+          }),
+        ),
+      );
+  }
+
+  pickerView(cx) {
+    const t = theme(),
+      choices = this.session.data?.candidates ?? [];
+    return v_flex()
+      .gap(8)
+      .p(10)
+      .bg(t.surface)
+      .rounded(4)
+      .child(
+        div()
+          .text_size(11)
+          .text_color(t.muted)
+          .child(this.session.data?.reason || "Select a recorded session for this terminal."),
+      )
+      .child(
+        this.button("context-follow", "Follow focused session automatically", (cx) => {
+          const target = this.target();
+          if (target) delete this.session.manual[target.address];
+          this.picker = false;
+          this.refresh(cx, true);
+        }),
+      )
+      .child(
+        v_flex()
+          .id("context-sessions")
+          .max_h(260)
+          .overflow_y_scrollbar()
+          .gap(4)
+          .children(
+            choices.map((candidate, i) =>
+              v_flex()
+                .id(`session-${i}`)
+                .p(6)
+                .rounded(3)
+                .cursor_pointer()
+                .hover((s) => s.bg(t.hover))
+                .on_click((_e, cx) => {
+                  const target = this.target();
+                  if (target) this.session.manual[target.address] = candidate.path;
+                  this.picker = false;
+                  this.refresh(cx, true);
+                  cx.notify();
+                })
+                .child(
+                  div().text_size(12).truncate().text_color(t.foreground).child(candidate.name),
+                )
+                .child(
+                  div()
+                    .text_size(10)
+                    .truncate()
+                    .text_color(t.dim)
+                    .child(
+                      `${candidate.cwd || candidate.id} · ${new Date(candidate.updated * 1000).toLocaleDateString()}`,
+                    ),
+                ),
+            ),
+          ),
+      )
+      .when(!choices.length, (el) =>
+        el.child(div().text_size(12).text_color(t.dim).child("No local session files found.")),
+      );
+  }
+
+  rows(events, cx) {
+    const t = theme();
+    const shown = selectVisibleEvents(events, {
+      category: this.filter,
+      query: this.query,
+      sort: this.sort,
+    });
+    return v_flex()
+      .flex_1()
+      .min_w(0)
+      .min_h(100)
+      .gap(6)
+      .child(
+        h_flex()
+          .items_center()
+          .gap(6)
+          .child(
+            this.button(
+              "context-timeline",
+              "Timeline",
+              () => {
+                this.sort = "timeline";
+              },
+              this.sort === "timeline",
+            ),
+          )
+          .child(
+            this.button(
+              "context-largest",
+              "Largest",
+              () => {
+                this.sort = "largest";
+              },
+              this.sort === "largest",
+            ),
+          )
+          .child(div().flex_1())
+          .child(div().text_size(10).text_color(t.dim).child(`${shown.length} entries`)),
+      )
+      .child(Input.new(this.search).w_full().text_size(12))
+      .child(
+        v_flex()
+          .relative()
+          .flex_1()
+          .min_h(0)
+          .child(
+            uniform_list(
+              "context-events",
+              shown.length,
+              (i) => shown[i].id,
+              (range) => {
+                const rows = [];
+                for (let i = range.start; i < range.end; i++) {
+                  const event = shown[i],
+                    category = categoryOf(event.category),
+                    selected = this.session.pinned === event.id;
+                  rows.push(
+                    v_flex()
+                      .id(`event-${event.id}`)
+                      .h(63)
+                      .px(8)
+                      .py(7)
+                      .gap(4)
+                      .rounded(3)
+                      .cursor_pointer()
+                      .bg(selected ? t.selected : t.background)
+                      .hover((s) => s.bg(t.hover))
+                      .child(
+                        h_flex()
+                          .gap(6)
+                          .items_center()
+                          .child(div().w(5).h(5).rounded(3).bg(category.color).flex_none())
+                          .child(
+                            div()
+                              .text_size(12)
+                              .text_color(t.foreground)
+                              .flex_1()
+                              .min_w(0)
+                              .truncate()
+                              .child(event.label),
+                          )
+                          .child(
+                            div()
+                              .text_size(11)
+                              .text_color(category.color)
+                              .flex_none()
+                              .child(`~${formatCount(event.tokens)}`),
+                          ),
+                      )
+                      .child(
+                        div()
+                          .pl(11)
+                          .text_size(10)
+                          .text_color(t.dim)
+                          .truncate()
+                          .child(
+                            `${category.label} · ${event.timestamp ? new Date(event.timestamp).toLocaleTimeString() : "Recorded"} · ${event.teaser.replace(/\s+/g, " ")}`,
+                          ),
+                      ),
+                  );
+                }
+                return rows;
+              },
+            )
+              .size_full()
+              .on_item_click((key, cx) => {
+                const event = shown.find((e) => e.id === key);
+                if (event) this.inspect(event, cx);
+              }),
+          )
+          .child(Scrollbar.vertical("context-events").absolute().inset_0()),
+      )
+      .when(!shown.length, (el) =>
+        el.child(
+          div().p(10).text_size(12).text_color(t.dim).child("No events match these filters."),
+        ),
+      );
+  }
+
+  preview(cx) {
+    const t = theme(),
+      event = this.session.data?.events?.find((e) => e.id === this.session.pinned);
+    return v_flex()
+      .flex_1()
+      .min_w(0)
+      .min_h(140)
+      .overflow_hidden()
+      .bg(t.surface)
+      .rounded(4)
+      .p(10)
+      .gap(8)
+      .when(!event, (el) =>
+        el.child(
+          div()
+            .p(10)
+            .text_size(12)
+            .text_color(t.muted)
+            .child(
+              "Click an event to inspect its preview. Choose Largest to find the biggest recorded contributions.",
+            ),
+        ),
+      )
+      .when(Boolean(event), (el) =>
+        el
+          .child(
+            h_flex()
+              .gap(8)
+              .items_center()
+              .child(
+                div()
+                  .flex_1()
+                  .min_w(0)
+                  .truncate()
+                  .text_size(12)
+                  .font_semibold()
+                  .text_color(t.foreground)
+                  .child(event.label),
+              )
+              .when(Boolean(this.session.pinned), (e) =>
+                e.child(
+                  this.button("context-unpin", "Unpin", () => {
+                    this.session.clearDetail();
+                  }),
+                ),
+              ),
+          )
+          .child(
+            div()
+              .text_size(11)
+              .text_color(categoryOf(event.category).color)
+              .child(
+                `${categoryOf(event.category).label} · ~${formatCount(event.tokens)} tokens · ${formatCount(event.bytes)} bytes`,
+              ),
+          )
+          .child(
+            div()
+              .text_size(10)
+              .text_color(t.dim)
+              .truncate()
+              .tooltip(`${event.source}:${event.line}`)
+              .child(`${event.source.split("/").pop()}:${event.line}`),
+          )
+          .child(
+            this.button("context-replay-event", "Replay through this event", () => {
+              this.session.cutoff = Number(event.id);
+            }),
+          )
+          .child(
+            this.code
+              ? Editor.new(this.code).flex_1().min_h(0)
+              : div()
+                  .text_size(12)
+                  .text_color(t.muted)
+                  .child(this.session.details || "Loading preview…"),
+          ),
+      );
+  }
+
+  header(t) {
+    return h_flex()
+      .h(32)
+      .flex_none()
+      .px(12)
+      .border_b(1)
+      .border_color(t.border)
+      .items_center()
+      .gap(8)
+      .child(svg(`mods/${MOD}/context.svg`).size(13).text_color(t.muted))
+      .child(div().text_size(12).font_medium().child("Context"))
+      .child(
+        div()
+          .text_size(9)
+          .px(5)
+          .py(2)
+          .rounded(2)
+          .bg(t.surface)
+          .text_color(this.session.cutoff === null ? t.ansi2 : t.ansi3)
+          .child(this.session.cutoff === null ? "LIVE" : "REPLAY"),
+      )
+      .child(div().flex_1())
+      .child(
+        this.button("context-refresh", this.session.busy ? "Reading…" : "Refresh", (cx) =>
+          this.refresh(cx, true),
+        ),
+      )
+      .child(
+        this.button("context-expand", props()?.overlay ? "Close" : "Expand", () =>
+          props()?.overlay ? closeOverlay(props().overlay) : this.expand(),
+        ),
+      );
+  }
+
+  sessionHeader(target, t) {
+    return h_flex()
+      .gap(6)
+      .items_center()
+      .child(
+        div()
+          .flex_1()
+          .min_w(0)
+          .truncate()
+          .text_size(11)
+          .text_color(t.muted)
+          .tooltip(target?.title || "")
+          .child(target?.title || "Focus an agent session"),
+      )
+      .child(
+        this.button("context-session", "Session", () => {
+          this.picker = !this.picker;
+        }),
+      );
+  }
+
+  historyControls(t) {
+    return h_flex()
+      .gap(5)
+      .items_center()
+      .flex_wrap()
+      .when(this.session.data.capabilities.compaction, (row) =>
+        row
+          .child(
+            this.button(
+              "context-segment",
+              "Since compact",
+              () => {
+                this.history = false;
+              },
+              !this.history,
+            ),
+          )
+          .child(
+            this.button(
+              "context-history",
+              "Whole history",
+              () => {
+                this.history = true;
+              },
+              this.history,
+            ),
+          ),
+      )
+      .when(!this.session.data.capabilities.compaction, (row) =>
+        row.child(div().text_size(11).text_color(t.muted).child("Recorded history")),
+      )
+      .child(div().flex_1())
+      .when(this.session.cutoff !== null, (e) =>
+        e.child(
+          this.button("context-live", "Back to live", () => {
+            this.session.cutoff = null;
+          }),
+        ),
+      );
+  }
+
+  countFooter(t) {
+    return h_flex()
+      .gap(6)
+      .items_center()
+      .child(
+        this.button(
+          "context-about",
+          this.about ? "Hide count details" : "About these counts",
+          () => {
+            this.about = !this.about;
+          },
+        ),
+      )
+      .child(div().flex_1())
+      .child(div().text_size(9).text_color(t.dim).child("Read-only · 5s"));
+  }
+
+  countNotes(t) {
+    return v_flex()
+      .id("context-notes")
+      .max_h(145)
+      .overflow_y_scrollbar()
+      .gap(5)
+      .children(
+        [
+          this.session.data.method,
+          "The category bar describes recorded text, not an exact live prompt. Compaction and unrecorded runtime data can make the reported total different.",
+          `Matched: ${this.session.data.match}. ${this.session.data.files} history file(s).`,
+          ...(this.session.data.notes || []),
+        ].map((note) => div().text_size(10).text_color(t.dim).child(note)),
+      );
+  }
+
+  render(cx) {
+    const t = theme(),
+      target = this.target();
+    this.syncPreview();
+    const next = this.session.targetIdentity(target);
+    if (next !== this.session.identity && this.visible()) this.refresh(cx);
+    const events = selectEvents(this.session.data, this.session.cutoff, this.history),
+      usage = reportedUsageAt(this.session.data, this.session.cutoff);
+    const wide = this.width > 720;
+    const body = (wide ? h_flex().gap(12) : v_flex().gap(10)).items_stretch();
+    const content = v_flex()
+      .id("context-body")
+      .flex_1()
+      .min_h(0)
+      .p(12)
+      .gap(12)
+      .child(this.sessionHeader(target, t))
+      .when(Boolean(target), (el) =>
+        el.child(
+          div()
+            .text_size(10)
+            .text_color(t.dim)
+            .child(
+              `Following ${providerNames[target.provider] ?? target.provider} · ${target.machine ? `${target.machine} · ` : ""}${target.address}`,
+            ),
+        ),
+      )
+      .when(Boolean(this.session.error), (el) =>
+        el.child(div().text_size(12).text_color(t.ansi1).child(this.session.error)),
+      )
+      .when(Boolean(this.session.data?.reason) || this.picker, (el) =>
+        el.child(this.pickerView(cx)),
+      )
+      .when(
+        !this.session.data?.session?.path && !this.session.data?.reason && !this.session.error,
+        (el) =>
+          el.child(
+            div()
+              .p(12)
+              .text_size(12)
+              .text_color(t.muted)
+              .child(
+                this.session.busy
+                  ? "Reading the local session…"
+                  : "Select a Codex, Claude Code, Grok Build or Antigravity CLI terminal to inspect its recorded context contributions.",
+              ),
+          ),
+      )
+      .when(Boolean(this.session.data?.session?.path), (el) =>
+        el
+          .when(this.session.cutoff !== null, (e) => e.child(this.gauge(usage)))
+          .child(this.breakdown(events, cx))
+          .child(this.historyControls(t))
+          .child(
+            body
+              .flex_1()
+              .min_w(0)
+              .min_h(0)
+              .overflow_hidden()
+              .child(this.rows(events, cx).when(wide, (e) => e.h_full()))
+              .child(this.preview(cx).when(wide, (e) => e.h_full())),
+          )
+          .child(this.countFooter(t))
+          .when(this.about, (e) => e.child(this.countNotes(t))),
+      );
+    return v_flex()
+      .id("context-root")
+      .size_full()
+      .min_h(0)
+      .bg(t.background)
+      .text_color(t.foreground)
+      .on_size_change((size, cx) => {
+        if (this.width !== size.width) {
+          this.width = size.width;
+          cx.notify();
+        }
+      })
+      .child(this.header(t))
+      .child(content);
+  }
+}

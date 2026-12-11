@@ -446,6 +446,13 @@
                                   "content": {
                                     "mod": "session-artifacts"
                                   }
+                                },
+                                {
+                                  "id": "context",
+                                  "type": "block",
+                                  "content": {
+                                    "mod": "context-facey"
+                                  }
                                 }
                               ]
                             }

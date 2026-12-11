@@ -88,7 +88,7 @@ test("no tab row: the work column runs from a top margin to the status bar, the 
   assert.equal(rail.window_drag, true);
   assert.deepEqual(rail.content, { mod: "wb-tabs", props: { part: "rail" } });
   // The rail's panel buttons select these children of `panel-body` by id.
-  assert.deepEqual(byId.get("panel-body").children.map((c) => c.id), ["files", "changes", "openspec", "artifacts"]);
+  assert.deepEqual(byId.get("panel-body").children.map((c) => c.id), ["files", "changes", "openspec", "artifacts", "context"]);
 });
 
 test("the status bar is a slim chrome row: the session on the left, model, context and limits at the right end", () => {
