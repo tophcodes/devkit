@@ -16,7 +16,7 @@
 // app (a file on another machine
 // through a copy link.js fetches into the cache), View diff (`diff-view`), View diff in helix (the
 // file's diff from the base, written as a `.diff` file on the repository's machine and opened in
-// the helix pane), Show in folder (this machine only), Copy path and Show on GitHub (the file at
+// the helix tab), Show in folder (this machine only), Copy path and Show on GitHub (the file at
 // the newest commit of the checkout that is on `origin`, greyed out while no pushed commit holds
 // it). For a folder: Show in folder and Copy path. system.js, github.js and patch.js are copies of
 // session-artifacts', wb-side's and diff-view's files.
@@ -360,7 +360,7 @@ export default class CockpitFiles extends View {
         const c = writeDiffCommand(space, path, stamp, diffCommand({ root, from: base, to: null, path }));
         const r = await exec(c.cmd, c.args, { on, timeout: 60000 });
         if (r.code !== 0) throw new Error((r.stderr || `exit ${r.code}`).trim().split("\n")[0]);
-        await openInHelixPane(space, on, root, diffPath(space, path, stamp), cx);
+        await openInHelixTab(space, on, root, diffPath(space, path, stamp), cx);
       } else if (id === "show") await reveal(file);
       else if (id === "copy-path") {
         cx.write_to_clipboard(file);
