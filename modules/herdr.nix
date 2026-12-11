@@ -39,6 +39,7 @@
     "wb-side"
     "wb-tabs"
     "change-issue"
+    "session-artifacts"
   ];
 in {
   options.devkit.herdr.checkout = lib.mkOption {

@@ -121,6 +121,22 @@ runs along the bottom. This folder mirrors the herdr-app home
   files. `link.js`, `markdown.js` and `text.js` exist in `remote-links` and
   in `file-finder`, which calls the viewer's `handleLink`. Keep the copies
   identical.
+- `mods/session-artifacts`: the file paths and URLs the focused Claude Code
+  session wrote in its answers, newest mention first, each once. It reads
+  the transcript the agent terminal's `claude.transcript` label names, on the
+  agent's machine, while the block is on screen: from where the last read
+  ended, when the agent's state changes and every 15 seconds. Only the
+  assistant's text counts, not tool calls, tool results or the person's
+  messages; a path counts when its file name has an extension.
+  `artifacts.js` holds the reading and parsing, tested by
+  `artifacts.test.mjs`. A click opens a file through the file viewer's
+  `handleLink`, as a Ctrl-click in the agent's terminal would, and a URL in
+  the browser; a loopback URL from another machine goes through the viewer
+  too. A pin on hover, or Pin in the right-click menu, also lists the entry
+  in a Pinned group on top, kept per machine and Claude session id in the
+  shared state `session-artifacts.pins`. It holds copies of `link.js`,
+  `markdown.js` and `text.js` from `mods/remote-links`; keep the copies
+  identical.
 - `keys.json`: the `layout:workbench` section, merged into the herdr-app
   `keys.json`. herdr-app and Toph edit that file, so it stays a real file.
 
