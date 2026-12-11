@@ -191,8 +191,12 @@ test("a new session's bookmark is s- and the time in base 36", () => {
   assert.match(sessionBookmark(Date.now()), /^s-[0-9a-z]+$/);
 });
 
-test("muster's adopt report names the workspace folder", () => {
-  const out = "session s-x at /home/me/sessions/s-x\n  devkit-s-x  jj  /home/me/sessions/s-x/devkit-s-x\n";
-  assert.equal(adoptedFolder(out), "/home/me/sessions/s-x/devkit-s-x");
-  assert.equal(adoptedFolder("session s-x at /x\n"), null);
+test("muster's session list names the new session's workspace folder", () => {
+  const out = JSON.stringify([
+    { bookmark: "other", workspaces: [{ path: "/home/me/sessions/other/devkit-other", repo: "/home/me/code/devkit" }] },
+    { bookmark: "s-x", workspaces: [{ path: "/home/me/sessions/s-x/devkit-s-x", repo: "/home/me/code/devkit" }] },
+  ]);
+  assert.equal(adoptedFolder(out, "s-x"), "/home/me/sessions/s-x/devkit-s-x");
+  assert.equal(adoptedFolder(out, "s-y"), null);
+  assert.equal(adoptedFolder("session s-x at /x\n", "s-x"), null);
 });

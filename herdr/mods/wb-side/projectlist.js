@@ -45,7 +45,7 @@ export function startSession(id) {
   const bookmark = sessionBookmark(Date.now());
   exec("sh", ["-c", ADOPT_SCRIPT, "sh", p.folder ?? "", bookmark], { on: p.machine ?? null })
     .then((r) => {
-      const folder = r.code === 0 ? adoptedFolder(r.stdout) : null;
+      const folder = r.code === 0 ? adoptedFolder(r.stdout, bookmark) : null;
       if (!folder) throw new Error((r.stderr || r.stdout || "").trim() || `muster adopt exited with ${r.code}`);
       run("space.new", { name: bookmark, folder, machine: p.machine ?? "", argv: ["claude"], focus: true });
       if (shared(PROJECT_BOARD)) setShared(PROJECT_BOARD, null);

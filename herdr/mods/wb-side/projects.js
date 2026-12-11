@@ -221,15 +221,20 @@ export function moveItem(list, from, to) {
 export const sessionBookmark = (now) => `s-${Math.floor(now / 1000).toString(36)}`;
 
 /** Starts a session on a project, run as `sh -c ADOPT_SCRIPT sh <folder> <bookmark>` on the
- *  project's machine: muster gives the folder's repository a workspace on a new bookmark.
+ *  project's machine: muster gives the folder's repository a workspace on a new bookmark,
+ *  then lists its sessions as JSON on stdout; adopt's own report goes to stderr.
  *  `~` and "" mean home, as in ROOT_SCRIPT. */
 export const ADOPT_SCRIPT = `d=$1
 case $d in "" | "~") d=$HOME ;; "~/"*) d=$HOME/\${d#??} ;; esac
 cd "$d" || exit 1
-exec muster adopt "$2" --no-handoff </dev/null`;
+muster adopt "$2" --no-handoff </dev/null >&2 || exit
+exec muster ls --json`;
 
-/** The workspace folder in `muster adopt`'s report: the path on its first workspace line
- *  ("  <name>  <backend>  <path>"), null without one. */
-export function adoptedFolder(stdout) {
-  return /^ {2}\S+ {2}\S+ {2}(.+)$/m.exec(String(stdout ?? ""))?.[1]?.trim() || null;
+/** The first workspace folder of `bookmark`'s session in `muster ls --json` output, null
+ *  without one. */
+export function adoptedFolder(stdout, bookmark) {
+  let sessions;
+  try { sessions = JSON.parse(String(stdout ?? "")); } catch { return null; }
+  if (!Array.isArray(sessions)) return null;
+  return sessions.find((s) => s?.bookmark === bookmark)?.workspaces?.[0]?.path || null;
 }
