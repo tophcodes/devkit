@@ -13,7 +13,7 @@
 
 ## 3. Breakdown
 
-- [ ] 3.1 Show the category breakdown from `agent-chat.context.<terminal>`; verify with a fixture until change `agent-chat-view` provides live data
+- [x] 3.1 Show the category breakdown from `agent-chat.context.<terminal>`; verify with a fixture until change `agent-chat-view` provides live data
 
 ## Workflow follow-up
 
