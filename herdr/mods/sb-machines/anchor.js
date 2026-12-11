@@ -1,6 +1,6 @@
 // Where a bottom-bar popup opens: above the bar, on its chip's edge. No herdr imports, so it runs
-// under `node` (sb-limits/anchor.test.mjs). sb-limits, sb-context, sb-machines and sb-session each
-// hold this file; keep the copies identical.
+// under `node` (sb-limits/anchor.test.mjs). sb-limits, sb-machines and sb-session each hold this
+// file; keep the copies identical.
 //
 // Units: an element's bounds and an overlay's `at` are window pixels; an overlay's width and
 // height and the layout's sizes are mod pixels, which the app multiplies by the zoom.

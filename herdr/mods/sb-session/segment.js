@@ -1,6 +1,6 @@
 // The look every bottom-bar segment shares: a chip in the bar that opens a popup, and the
-// popup's frame. A mod imports only from its own folder, so sb-limits, sb-context, sb-machines and
-// sb-session each hold this file; keep the copies identical.
+// popup's frame. A mod imports only from its own folder, so sb-limits, sb-machines and sb-session
+// each hold this file; keep the copies identical.
 import { div } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
 import { openOverlay, settings } from "herdr";

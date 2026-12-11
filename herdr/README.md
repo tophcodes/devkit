@@ -97,21 +97,22 @@ runs along the bottom. This folder mirrors the herdr-app home
   localhost URL in a terminal on another machine opens it against that
   machine's tailnet hostname.
 - `mods/sb-limits`, `mods/sb-context`, `mods/sb-machines`, `mods/sb-session`:
-  the bottom bar's segments. Each draws a chip in the bar and opens its detail
-  as a popup above the bar, aligned to the chip. sb-limits shows the newest `claude.limits` label of any agent
+  the bottom bar's segments. sb-limits, sb-machines and sb-session draw a chip
+  in the bar and open their detail as a popup above the bar, aligned to the
+  chip. sb-limits shows the newest `claude.limits` label of any agent
   in the look of the usage-limits mod (herdr-usage-limits): usage bars with a
   pace tick, narrowed down to the percent alone where its block is too small.
   sb-context shows the focused agent's `claude.context` label as a pill of the
-  context-monitor mod (herdr-context-monitor) and, in its popup, the chat
-  view's breakdown from shared state `agent-chat.context.<terminal>`; with
-  `part: "model"` it shows that agent's `claude.model` label at the bar's right end,
-  without a popup. sb-session shows the
+  context-monitor mod (herdr-context-monitor); a click on it toggles the right
+  panel's Context panel. With `part: "model"` it shows that agent's
+  `claude.model` label at the bar's right end. sb-session shows the
   shown space's name, the repositories of its muster session and its agent's
   folder; it runs `muster ls --json` on the space's machine when the shown
   space changes and every minute. sb-machines runs one script per machine
   every 10 seconds while the window is active and keeps the figures in shared
-  state `sb-machines.stats`. All four hold `segment.js`, and sb-limits,
-  sb-context and sb-session hold `format.js`; keep the copies identical.
+  state `sb-machines.stats`. sb-limits, sb-machines and sb-session hold
+  `segment.js` and `anchor.js`, and sb-limits, sb-context and sb-session hold
+  `format.js`; keep the copies identical.
 - `mods/cockpit-files`: the tree of the project view's repository, on its
   machine (the focused agent's repository before wb-side published one), with
   every file changed since the session's first write marked. A
