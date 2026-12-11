@@ -606,8 +606,9 @@ export class SpaceList {
     // The lines under the name start where the name does.
     const indent = tree ? 44 : (letters ? 18 : 15) + 9;
     const where = mine.length
-      ? h_flex().flex_1().min_w(0).gap(8).items_center().overflow_hidden().children(mine.map((p) =>
-        h_flex().flex_none().gap(5).items_center().max_w(140)
+      // Projects that do not fit on one line wrap onto the next.
+      ? h_flex().flex_1().min_w(0).flex_wrap().gap(6).items_center().children(mine.map((p) =>
+        h_flex().min_w(0).gap(5).items_center().max_w(140)
           .child(projectMark(t, p, 16))
           .child(div().min_w(0).truncate().text_color(t.muted).child(p.name))))
       : div().flex_1().min_w(0).truncate().text_color(t.dim)
@@ -666,6 +667,7 @@ export class SpaceList {
       )
       .child(
         h_flex()
+          .min_w(0)
           .pl(indent)
           .gap(8)
           .items_center()
