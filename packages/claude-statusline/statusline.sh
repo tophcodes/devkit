@@ -53,27 +53,32 @@ printf '{"five_hour_pct":%s,"seven_day_pct":%s,"five_hour_resets_at":%s,"seven_d
 mv "$cache_file.tmp" "$cache_file"
 
 # Inside a herdr-core terminal the script labels it with `claude.context` (the
-# used context percent) and `claude.limits` (the five_hour and seven_day
+# used context percent), `claude.limits` (the five_hour and seven_day
 # windows of this input's rate_limits, each with used_percentage and
-# resets_at, as compact JSON). A label is set only when its value differs from
-# the last one set on this terminal, which a per-terminal file keeps. `hc
-# label` runs in the background with a 2 second timeout and its failures are
-# ignored, so it never delays or changes the status line.
+# resets_at, as compact JSON) and `claude.model` (the display name the status
+# line shows and the model id, as compact JSON). A label is set only when its
+# value differs from the last one set on this terminal, which a per-terminal
+# file keeps. `hc label` runs in the background with a 2 second timeout and its
+# failures are ignored, so it never delays or changes the status line.
 if [ -n "${HC_TERMINAL_ID:-}" ] && command -v hc >/dev/null 2>&1; then
     limits=$(jq -c '.rate_limits // empty
         | {five_hour, seven_day}
         | map_values(if . then {used_percentage, resets_at} else null end)' <<<"$input" 2>/dev/null)
+    model_label=$(jq -c --arg name "$model" '{display_name: $name, id: (.model.id // null)}' <<<"$input" 2>/dev/null)
     label_cache="$HOME/.cache/claude-statusline/labels-${HC_TERMINAL_ID//\//_}"
     last_context=$(sed -n 's/^context=//p' "$label_cache" 2>/dev/null)
     last_limits=$(sed -n 's/^limits=//p' "$label_cache" 2>/dev/null)
+    last_model=$(sed -n 's/^model=//p' "$label_cache" 2>/dev/null)
     labels=()
     [ -n "$used_pct" ] && [ "$used_pct" != "$last_context" ] && labels+=("claude.context=$used_pct")
     [ -n "$limits" ] && [ "$limits" != "$last_limits" ] && labels+=("claude.limits=$limits")
+    [ -n "$model_label" ] && [ "$model_label" != "$last_model" ] && labels+=("claude.model=$model_label")
     if [ "${#labels[@]}" -gt 0 ]; then
         (
             if timeout 2 hc label "$HC_TERMINAL_ID" "${labels[@]}"; then
                 mkdir -p "$(dirname "$label_cache")"
-                printf 'context=%s\nlimits=%s\n' "${used_pct:-$last_context}" "${limits:-$last_limits}" >"$label_cache.$$"
+                printf 'context=%s\nlimits=%s\nmodel=%s\n' "${used_pct:-$last_context}" "${limits:-$last_limits}" \
+                    "${model_label:-$last_model}" >"$label_cache.$$"
                 mv "$label_cache.$$" "$label_cache"
             fi
         ) </dev/null >/dev/null 2>&1 &
