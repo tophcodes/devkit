@@ -11,6 +11,7 @@ const COPIES = {
   "markdown.js": ["remote-links", "cockpit-files", "file-finder", "session-artifacts"],
   "text.js": ["remote-links", "cockpit-files", "file-finder", "session-artifacts"],
   "segment.js": ["sb-limits", "sb-context", "sb-machines", "sb-session"],
+  "anchor.js": ["sb-limits", "sb-context", "sb-machines", "sb-session"],
   "format.js": ["sb-limits", "sb-context", "sb-session"],
   "board.js": ["change-board", "change-issue"],
   "repo-view.js": ["wb-side", "change-issue", "cockpit-files", "jj-history"],

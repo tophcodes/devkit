@@ -36,7 +36,7 @@ export default class Limits extends View {
     const room = this.width ? this.width - CHIP_PADDING_W : Infinity;
     const expired = model.segments.filter((s) => s.expired).length;
     return chip(t, "sb-limits", [barGroup(model, chooseDensity(model, room), t)],
-      () => openPopup("sb-limits", {}, POPUP_W, cur ? 100 + 17 * expired : 50))
+      (anchor) => openPopup("sb-limits", {}, POPUP_W, cur ? 100 + 17 * expired : 50, anchor))
       .on_size_change((size, cx) => {
         if (size.width === this.width) return;
         this.width = size.width;

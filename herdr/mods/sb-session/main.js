@@ -76,7 +76,7 @@ export default class Session extends View {
     return chip(t, "sb-session", [
       div().flex_none().child(name),
       rest && div().min_w(0).truncate().text_color(t.muted).child(rest),
-    ].filter(Boolean), () => openPopup("sb-session", {}, 440, 48 + rows * ROW_H), true);
+    ].filter(Boolean), (anchor) => openPopup("sb-session", {}, 440, 48 + rows * ROW_H, anchor), true);
   }
 
   detail(t, c) {

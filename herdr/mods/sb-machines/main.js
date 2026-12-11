@@ -106,7 +106,7 @@ export default class Machines extends View {
       : s.error ? [tag(t, name), div().text_color(t.ansi1).child("unreachable")]
       : [tag(t, name), tag(t, "cpu"), div().text_color(warn(t, s.cpu)).child(pctText(s.cpu)),
           tag(t, "mem"), div().text_color(warn(t, s.ram)).child(pctText(s.ram))];
-    return chip(t, "sb-machines", body, () => openPopup("sb-machines", {}, 340, 78 + machineKeys().length * ROW_H));
+    return chip(t, "sb-machines", body, (anchor) => openPopup("sb-machines", {}, 340, 78 + machineKeys().length * ROW_H, anchor));
   }
 
   detail(t, stats) {

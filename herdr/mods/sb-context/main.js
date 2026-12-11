@@ -17,7 +17,7 @@ import { h_flex, v_flex } from "gpui-base";
 import { agents, focused, props, shared, terminals, theme } from "herdr";
 import { focusedAgent, contextPercent, breakdown, breakdownKey, model } from "./context.js";
 import { tokens } from "./format.js";
-import { openPopup } from "./segment.js";
+import { openPopup, opens } from "./segment.js";
 
 const NAME = "sb-context";
 // Use above this share is shown in bold red: models get less reliable as their context fills.
@@ -70,19 +70,19 @@ export default class Context extends View {
     const b = breakdown(shared(breakdownKey(address)));
     const high = pct > HIGH;
     const color = high ? t.ansi1 : t.dim;
-    const face = pillFace(t)
+    const popupH = 8 + ROW_H * (1 + (b?.rows.length ?? 1));
+    const face = opens(pillFace(t)
       .id("sb-context")
       .flex_none()
       .pl(7)
       .pr(8)
       .gap(4)
-      .cursor_pointer()
       .hover((s) => s.bg(t.selected))
       .tooltip(contextHint(pct, b))
-      .on_click(() => openPopup(NAME, { terminal: address }, POPUP_W, 8 + ROW_H * (1 + (b?.rows.length ?? 1))))
       .child(svg(`mods/${NAME}/database.svg`).size(11).flex_none().text_color(color))
       .child(div().text_size(12).font_medium().text_color(pct == null ? t.dim : high ? t.ansi1 : t.foreground)
-        .when(high, (el) => el.font_bold()).child(pct == null ? "—" : `${pct}%`));
+        .when(high, (el) => el.font_bold()).child(pct == null ? "—" : `${pct}%`)),
+    "sb-context", (anchor) => openPopup(NAME, { terminal: address }, POPUP_W, popupH, anchor));
     return pillRoot("sb-context", face);
   }
 
@@ -145,10 +145,8 @@ export default class Context extends View {
       .text_color(t.foreground)
       .child(div().min_w(0).truncate().child(m.name));
     if (!m.id) return pillRoot("sb-model", face);
-    return pillRoot("sb-model", face
-      .cursor_pointer()
-      .hover((s) => s.bg(t.selected))
-      .on_click(() => openPopup(NAME, { part: "model", terminal: address }, POPUP_W, 8 + ROW_H * 2)));
+    return pillRoot("sb-model", opens(face.hover((s) => s.bg(t.selected)), "sb-model",
+      (anchor) => openPopup(NAME, { part: "model", terminal: address }, POPUP_W, 8 + ROW_H * 2, anchor)));
   }
 
   modelDetail(t, address) {
