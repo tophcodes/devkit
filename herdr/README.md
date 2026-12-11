@@ -127,3 +127,5 @@ on every new operation, a remote one every 10 seconds. Each view shows at most
 `mods/explorer`; keep them identical.
 
 After a change, run `herdr-app check` on each changed mod folder.
+`copies.test.mjs` fails when two copies of a shared helper differ; a new
+set of copies goes into its list and into this file.
