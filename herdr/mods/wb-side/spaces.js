@@ -1,11 +1,13 @@
 // Workspace spaces adapted from Herdr's shipped spaces mod. Worktrees sit under their checkout,
 // grouped by machine when more than one is known. After a space's name, the repo
-// its first terminal is in now, only where unusual: branch, ahead/behind. Agent state lives in the agents list, not here. Click to
+// its first terminal is in now, only where unusual: branch, ahead/behind. Under each space its tabs
+// as cards, two to a row, with their agents' state; the chevron folds them. Click to
 // switch, right-click for its menu, drag to reorder.
 
 import { div, svg } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
-import { spaces, machines, panes, run, openOverlay, exec, hc, shared, setShared, watchFolder, window, checking, layoutOptions } from "herdr";
+import { spaces, machines, panes, agents, run, openOverlay, exec, hc, shared, setShared, watchFolder, window, checking, layoutOptions } from "herdr";
+import { appIcon, clean, labelsFor, mark } from "./agents.js";
 
 // Where a space is now: its first terminal's live folder, else where it was made.
 // `ps`: panes(), read once by the caller (each read copies every pane).
@@ -96,6 +98,28 @@ function glyph(status) {
 
 function tone(t, status) {
   return t[status] ?? t.unknown;
+}
+
+// Space id -> true while its tab cards are folded, shared so every copy folds alike.
+const COLLAPSED = "wb-side.collapsed";
+const cardsFolded = (id) => shared(COLLAPSED)?.[id] === true;
+function toggleCards(id) {
+  const next = { ...(shared(COLLAPSED) ?? {}) };
+  if (next[id]) delete next[id];
+  else next[id] = true;
+  setShared(COLLAPSED, next);
+}
+
+// A tab's title with the shipped tab bar's rules (sheet-tabs): its name, else its lead program's;
+// an agent's telling terminal title wins over a name nobody chose.
+function tabLabel(tab, lead) {
+  const prog = lead?.program?.name;
+  const base = tab.named ? tab.name : prog ?? "Terminal";
+  if (!lead?.program?.agent) return base;
+  const live = clean(lead.title);
+  const path = /^[~/]|^[A-Za-z]:\\/.test((lead.title ?? "").replace(/^[^\p{L}\p{N}~/]+/u, ""));
+  const telling = live && live !== lead.terminal && live !== prog && !path && !live.includes("@") && live.toLowerCase() !== lead.program.key;
+  return (tab.name === prog || !tab.named) && telling ? live : base;
 }
 
 export async function coreMachines() {
@@ -411,9 +435,15 @@ export class SpaceList {
   grouped(t, collapsed, sp, ms, colors) {
     const rows = this.ordered(sp, ms);
     const fromIndex = this.pressed === null ? -1 : sp.findIndex(s => s.id === this.pressed);
+    const ps = collapsed ? [] : panes();
+    const list = collapsed ? [] : agents();
+    const labels = collapsed ? null : labelsFor(list);
+    // A space and its cards are one child of the list, so `activeAt` still counts rows.
     const draw = r => {
       const fill = markFill(t, colors[r.w.id]);
-      return collapsed ? this.compact(r, t, fill) : this.row(r, t, fill, fromIndex, sp);
+      if (collapsed) return this.compact(r, t, fill);
+      const row = this.row(r, t, fill, fromIndex, sp);
+      return cardsFolded(r.w.id) ? row : v_flex().flex_none().child(row).child(this.cards(r, t, ps, list, labels));
     };
     // Where the active space's row lands among the children this returns: the list scrolls by its direct
     // children, and machine headers, login notes and loading rows count too.
@@ -577,8 +607,60 @@ export class SpaceList {
           .when(!tree && !letters, el => el.child(h_flex().w(15).flex_none().items_center().justify_center()
             .child(emoji ? div().text_size(13).child(emoji) : div().size(9).rounded(3).bg(fill))))
           .child(div().flex_initial().min_w(SIDE_MIN).truncate().text_color(on ? t.foreground : t.muted).child(emoji && !tree ? w.name.slice(emoji.length).trimStart() : w.name))
-          .child(g ? this.gitTail(g, tree, w.name, t) : div().flex_1()),
+          .child(g ? this.gitTail(g, tree, w.name, t) : div().flex_1())
+          .child(this.fold(w, t)),
       );
+  }
+
+  // The chevron that folds a space's tab cards. Its press stays out of the row's drag.
+  fold(w, t) {
+    const folded = cardsFolded(w.id);
+    return div().id(`space-fold-${w.id}`).flex_none().p(2).rounded(4).text_color(t.dim).cursor_pointer()
+      .hover((s) => s.bg(t.hover).text_color(t.foreground))
+      .tooltip(folded ? "Show tabs" : "Hide tabs")
+      .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
+      .on_click((_e, cx) => { cx.stop_propagation(); toggleCards(w.id); })
+      .child(svg(`mods/workspace-chrome/chevron-${folded ? "right" : "down"}.svg`).size(11));
+  }
+
+  // A space's tabs as cards in two equal columns: the tab's title, then each agent in it with
+  // the agents list's icon, name and state mark. Click shows the tab, right-click opens its menu.
+  cards({ w, tree }, t, ps, list, labels) {
+    const card = (c) => {
+      const lead = ps.find((p) => p.tab === c.id && p.program?.agent) ?? ps.find((p) => p.tab === c.id);
+      const on = w.active && c.active;
+      return v_flex().id(`tab-card-${c.id}`).flex_1().min_w(0).px(8).py(6).gap(4).rounded(7)
+        .border(1).border_color(t.border).text_size(12.5)
+        .when(on, (el) => el.bg(t.selected))
+        .when(!on, (el) => el.hover((s) => s.bg(t.hover)))
+        .cursor_pointer()
+        .on_click(() => {
+          if (!w.active) run("space.select", { id: w.id });
+          run("tab.select", { id: c.id });
+        })
+        .on_mouse_down("right", (_e, cx) => {
+          cx.stop_propagation();
+          openOverlay({ mod: "menu", kind: "popup", width: 200, props: { tab: "tab", target: { id: c.id, space: w.id } } });
+        })
+        .child(div().truncate().text_color(on ? t.foreground : t.muted).child(tabLabel(c, lead)))
+        .children(list.filter((a) => a.tab === c.id).map((a) => {
+          const { label, detail } = labels.get(a.address);
+          const pic = appIcon(a.program, 15, t);
+          return h_flex().gap(7).items_center()
+            .when(Boolean(pic), (el) => el.child(pic))
+            .child(div().flex_1().min_w(0).truncate().text_color(a.status === "idle" && !a.focused ? t.muted : t.foreground)
+              .child(detail ?? (/^\d+$/.test(label) ? a.program?.name || label : label)))
+            .child(mark(t, a.status));
+        }));
+    };
+    const tabs = w.tabs ?? [];
+    const pairs = [];
+    for (let i = 0; i < tabs.length; i += 2) {
+      pairs.push(h_flex().items_stretch().gap(6)
+        .child(card(tabs[i]))
+        .child(tabs[i + 1] ? card(tabs[i + 1]) : div().flex_1().min_w(0)));
+    }
+    return v_flex().flex_none().gap(6).pt(2).pb(6).when(Boolean(tree), (el) => el.pl(22)).children(pairs);
   }
 
   compact({ w }, t, fill) {
