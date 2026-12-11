@@ -48,3 +48,26 @@ export function activeSegment({ shownTab, helixTabId, pills, boardShown }) {
   if (helixTabId && shownTab === helixTabId) return pills > 0 ? "files" : null;
   return "agent";
 }
+
+// File-type icons from herdr's program icons (`icons/`), by extension or by whole file name.
+const ICON_BY_EXT = {
+  nix: "nix", js: "node", mjs: "node", cjs: "node", ts: "tsc", mts: "tsc", tsx: "tsc", py: "python",
+  rs: "cargo", go: "go", rb: "ruby", lua: "lua", sh: "shell", bash: "shell", zsh: "shell", fish: "shell",
+  java: "java", kt: "kotlin", swift: "swift", zig: "zig", dart: "dart", php: "php", scala: "scala",
+  ex: "iex", exs: "iex", erl: "erl", hs: "ghci", ml: "ocaml", jl: "julia", r: "r", pl: "perl",
+  tf: "terraform", ipynb: "jupyter", sql: "sqlite3", astro: "astro", prisma: "prisma",
+};
+const ICON_BY_NAME = {
+  dockerfile: "docker", makefile: "make", "cargo.toml": "cargo", "cargo.lock": "cargo",
+  "package.json": "npm", "flake.lock": "nix", "go.mod": "go", "gemfile": "ruby",
+};
+
+/** The icon of a file named `name`: a herdr program icon when one fits its type, else the
+ *  generic file icon. */
+export function fileIcon(name) {
+  const lower = String(name ?? "").toLowerCase();
+  const ext = lower.includes(".") ? lower.slice(lower.lastIndexOf(".") + 1) : "";
+  const key = ICON_BY_NAME[lower] ?? ICON_BY_EXT[ext];
+  return key ? `icons/${key}.svg` : "mods/files/file.svg";
+}
+

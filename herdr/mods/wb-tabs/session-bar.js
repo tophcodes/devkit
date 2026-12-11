@@ -1,22 +1,24 @@
-// The session bar over the sheet (`{ part: "tabs" }`): the shown session's tabs as one segmented
-// card. AGENT stands for the session's agent tab; after it, while the session's helix tab's
-// terminal is live, a horizontally scrolling group holds one pill per buffer that hx has open, named by the
-// file and with the path relative to the repository as tooltip. The segment of the shown tab
-// takes the sheet's colour and feet, as herdr's sheet-tabs draws the active tab; inside the
-// group, the pill of hx's focused buffer is highlighted while the helix tab shows.
+// The session bar over the sheet (`{ part: "tabs" }`): the shown session's tabs, drawn as an
+// editor draws its tabs, side by side with a separator after each. The first stands for the
+// session's agent tab, marked with the agent's icon. After it, while the session's helix tab's
+// terminal is live, a horizontally scrolling row holds one tab per buffer that hx has open, with
+// the file type's icon, the file name and the path relative to the repository as tooltip. The
+// shown tab takes the sheet's colour and an accent line on top: the agent's while any tab but the helix tab shows, the tab
+// of hx's focused buffer while the helix tab shows.
 //
-// A click on AGENT shows the agent tab, a click on a pill shows the helix tab and switches hx to
-// that buffer, and the × a pill shows on hover closes that buffer in hx. The pills mirror the
-// buffers file the devkit helix writes (helix.js `buffersPath`), read on the session's machine
-// while the window is visible: every second, and on a change to its folder on this computer.
+// A click on the agent's tab shows the agent tab, a click on a file's tab shows the helix tab and
+// switches hx to that buffer, and the × on the shown file tab or under the pointer closes that
+// buffer in hx. The file tabs mirror the buffers file the devkit helix writes (helix.js
+// `buffersPath`), read on the session's machine while the window is visible: every second, and
+// on a change to its folder on this computer.
 import { div, svg, image } from "gpui-kit";
 import { h_flex, ScrollHandle } from "gpui-base";
 import { agents, exec, panes, readTextFile, run, settings, spaces, terminals, theme, watchFolder, window, layout } from "herdr";
 import { CLOSE_KEYS, OPEN_KEYS, TAB, buffersPath, closeArgs, handoffArgs, helixTab, sendKeyArgs } from "./helix.js";
-import { activeSegment, agentTabOf, parseBuffers, pillsOf } from "./bar.js";
+import { activeSegment, agentTabOf, fileIcon, parseBuffers, pillsOf } from "./bar.js";
 import { findNode } from "./sidebar.js";
 
-const HEIGHT = 30;
+const HEIGHT = 34;
 const POLL = 1000;
 
 export default class SessionBar {
@@ -95,7 +97,7 @@ export default class SessionBar {
     const root = layout(), w = window();
     const lights = w?.platform === "macos" && w.titlebar === "none" && !w.fullscreen && root?.traffic_lights
       && findNode(root, "sidebar")?.hidden ? (root.traffic_lights[0] + 64) / settings().zoom : 0;
-    // 11 px keeps the first foot clear of the sheet's rounded corner.
+    // 11 px keeps the first tab clear of the sheet's rounded corner.
     const bar = h_flex().id("wb-session-bar").size_full().min_w(0).pl(Math.max(11, lights)).pr(8).items_end();
     if (!space) return bar;
 
@@ -112,37 +114,36 @@ export default class SessionBar {
       if (boardShown) run("layout.select", { stack: "view", child: "tabs-view" });
       if (id) run("tab.select", { id });
     };
-    const foot = (side) => svg(`mods/wb-tabs/foot-${side}.svg`).size(9).absolute().bottom(0).text_color(t.background);
-    // A segment's slot keeps room for the feet, so a segment does not move when it becomes the
-    // shown one: then it takes the sheet's colour and rounded top corners, its feet flowing into
-    // the sheet.
-    const segment = (id, on, body) => h_flex().id(`${id}-slot`).relative().h(HEIGHT).min_w(0).px(9).items_end()
-      .child(on ? body.h(HEIGHT).rounded_t(9).bg(t.background) : body)
-      .when(on, (el) => el.child(foot("left").left(0)).child(foot("right").right(0)));
+    // A tab as editors draw them: a rectangle with a separator on its right. The shown one takes
+    // the sheet's colour, so it runs on into the sheet below, and an accent line on top.
+    const tab = (id, on) => h_flex().id(id).relative().h(HEIGHT).flex_none().gap(6).items_center().text_size(12.5)
+      .border_r(1).border_color(t.border)
+      .when(on, (el) => el.bg(t.background).text_color(t.foreground)
+        .child(div().absolute().top(0).left(0).right(0).h(2).bg(t.accent)))
+      .when(!on, (el) => el.text_color(t.muted).cursor_pointer().hover((s) => s.bg(t.hover).text_color(t.foreground)));
+    const icon = (path, on) => svg(path).size(14).flex_none().text_color(on ? t.foreground : t.muted);
 
-    const program = panes().find((p) => p.tab === agentTab && p.program?.agent)?.program;
+    const agentPane = panes().find((p) => p.tab === agentTab && p.program?.agent);
+    const program = agentPane?.program;
     const agentOn = active === "agent";
-    const agentBody = h_flex().id("agent").h(HEIGHT).flex_none().px(12).gap(7).items_center().text_size(12.5)
-      .text_color(agentOn ? t.foreground : t.muted).when(agentOn, (el) => el.font_medium())
-      .when(!agentOn, (el) => el.cursor_pointer().hover((s) => s.text_color(t.foreground)))
-      .accessibility_label("Show the agent").on_mouse_down("left", stop).on_click(() => showTab(agentTab))
-      .when(Boolean(program?.icon), (el) => el.child(program.tint
-        ? svg(program.icon).size(14).text_color(agentOn ? t.foreground : t.muted)
-        : image(program.icon).size(14)))
+    const agentEl = tab("agent", agentOn).pl(12).pr(14)
+      .accessibility_label("Show the agent")
+      .on_mouse_down("left", stop).on_click(() => showTab(agentTab))
+      .when(Boolean(program?.icon), (el) => el.child(program.tint ? icon(program.icon, agentOn) : image(program.icon).size(14).flex_none()))
       .child("Agent")
       .when(agentTabInfo?.status === "working", (el) => el.child(svg("mods/workspace-chrome/spinner.svg").size(12).text_color(t.working).spin(900)))
       .when(agentTabInfo?.status === "blocked" || agentTabInfo?.status === "done", (el) => el.child(div().size(6).rounded(3).bg(t[agentTabInfo.status])));
 
     const filesOn = active === "files";
-    const pill = (p, i) => {
-      const lit = filesOn && p.current;
+    const fileEl = (p, i) => {
+      const on = filesOn && p.current;
       const hovered = this.hovered === p.path;
-      return h_flex().id(`pill-${i}`).h(22).pl(9).pr(hovered ? 4 : 9).gap(4).flex_none().items_center().rounded(11)
-        .text_size(12).cursor_pointer().tooltip(p.tip).accessibility_label(p.tip)
-        .when(lit, (el) => el.bg(t.selected).text_color(t.foreground))
-        .when(!lit, (el) => el.text_color(t.muted).hover((s) => s.bg(t.hover).text_color(t.foreground)))
-        .on_hover((on, cx) => {
-          const next = on ? p.path : this.hovered === p.path ? null : this.hovered;
+      // The close button keeps its room on every tab, so a tab never changes width; it shows on
+      // the shown tab and under the pointer.
+      const close = div().id(`close-${i}`).size(16).flex_none().flex().items_center().justify_center().rounded(4);
+      return tab(`file-${i}`, on).pl(10).pr(6).tooltip(p.tip).accessibility_label(p.tip)
+        .on_hover((over, cx) => {
+          const next = over ? p.path : this.hovered === p.path ? null : this.hovered;
           if (next !== this.hovered) { this.hovered = next; cx.notify(); }
         })
         .on_mouse_down("left", stop)
@@ -151,29 +152,30 @@ export default class SessionBar {
           run("pane.focus", { terminal: helix.address });
           cx.spawn(async (cx) => this.press(space, handoffArgs(space.id, p.path, TAB), helix.address, OPEN_KEYS, cx));
         })
+        .child(icon(fileIcon(p.name), on))
         .child(div().max_w(180).truncate().child(p.name))
-        .when(hovered, (el) => el.child(div().id(`close-${i}`).size(14).flex_none().flex().items_center().justify_center()
-          .rounded(7).text_color(t.dim).hover((s) => s.bg(t.hover).text_color(t.foreground))
-          .accessibility_label(`Close ${p.name}`).tooltip(`Close ${p.name}`)
-          .on_mouse_down("left", stop)
-          .on_click((_e, cx) => {
-            cx.stop_propagation();
-            cx.spawn(async (cx) => this.press(space, closeArgs(space.id, p.path), helix.address, CLOSE_KEYS, cx));
-          })
-          .child(svg("mods/pane/close.svg").size(10))));
+        .child(on || hovered
+          ? close.text_color(t.dim).cursor_pointer().hover((s) => s.bg(t.hover).text_color(t.foreground))
+            .accessibility_label(`Close ${p.name}`).tooltip(`Close ${p.name}`)
+            .on_mouse_down("left", stop)
+            .on_click((_e, cx) => {
+              cx.stop_propagation();
+              cx.spawn(async (cx) => this.press(space, closeArgs(space.id, p.path), helix.address, CLOSE_KEYS, cx));
+            })
+            .child(svg("mods/pane/close.svg").size(10))
+          : close);
     };
+    // The shown file's tab scrolls into view whenever it or the shown tab changes.
     const current = pills.findIndex((p) => p.current);
-    if (current !== this.scrolledTo) {
-      this.scrolledTo = current;
+    const scrollKey = `${filesOn}\n${current}`;
+    if (scrollKey !== this.scrolledTo) {
+      this.scrolledTo = scrollKey;
       if (current >= 0) this.scroll.scroll_to_item(current);
     }
-    const group = h_flex().id("files").min_w(0).px(4).items_center()
-      .when(!filesOn, (el) => el.h(26).mb(2).rounded(13).border(1).border_color(t.border))
-      .child(h_flex().id("pills").min_w(0).gap(2).items_center().overflow_x_scroll().track_scroll(this.scroll)
-        .children(pills.map(pill)));
 
     return bar
-      .child(segment("agent", agentOn, agentBody).flex_none())
-      .when(pills.length > 0, (el) => el.child(segment("files", filesOn, group)));
+      .child(agentEl)
+      .when(pills.length > 0, (el) => el.child(h_flex().id("files").min_w(0).h(HEIGHT).items_end()
+        .overflow_x_scroll().track_scroll(this.scroll).children(pills.map(fileEl))));
   }
 }

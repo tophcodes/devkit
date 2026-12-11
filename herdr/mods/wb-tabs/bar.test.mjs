@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { activeSegment, agentTabOf, parseBuffers, pillsOf, relativeTo } from "./bar.js";
+import { activeSegment, agentTabOf, fileIcon, parseBuffers, pillsOf, relativeTo } from "./bar.js";
 
 test("a buffers file reads as the current path and the buffers in order", () => {
   const text = JSON.stringify({ current: "/r/b.md", buffers: ["/r/a.rs", "/r/b.md"] });
@@ -42,4 +42,12 @@ test("the shown segment follows the shown tab, and none shows over the board", (
   assert.equal(activeSegment({ shownTab: "h", helixTabId: "h", pills: 2 }), "files");
   assert.equal(activeSegment({ shownTab: "h", helixTabId: "h", pills: 0 }), null);
   assert.equal(activeSegment({ shownTab: "a", helixTabId: "h", pills: 2, boardShown: true }), null);
+});
+
+test("a file tab's icon follows the file type, else the generic file icon", () => {
+  assert.equal(fileIcon("flake.nix"), "icons/nix.svg");
+  assert.equal(fileIcon("main.RS"), "icons/cargo.svg");
+  assert.equal(fileIcon("Dockerfile"), "icons/docker.svg");
+  assert.equal(fileIcon("README.md"), "mods/files/file.svg");
+  assert.equal(fileIcon("justfile"), "mods/files/file.svg");
 });
