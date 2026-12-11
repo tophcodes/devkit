@@ -89,25 +89,26 @@ export function normalize(path) {
   return `/${out.join("/")}`;
 }
 
-/** Reads ROOT_SCRIPT's output: `{ home, root }`, where `root` is the main repository's folder
- *  (a jj workspace's or a git worktree's main repository), null outside a repository. */
+/** Reads ROOT_SCRIPT's output: `{ home, root, top }`, where `root` is the main repository's
+ *  folder (a jj workspace's or a git worktree's main repository) and `top` the checkout the
+ *  folder lies in (the workspace or worktree itself); both null outside a repository. */
 export function parseRoot(stdout) {
   const [home = "", kind = "", top = "", ...rest] = String(stdout ?? "").split("\n");
   const pointer = rest.join("\n").trim();
   if (kind === "jj") {
-    if (!pointer) return { home, root: top };
+    if (!pointer) return { home, root: top, top };
     const repo = pointer.startsWith("/") ? normalize(pointer) : normalize(`${top}/.jj/${pointer}`);
     const main = /^(.*)\/\.jj\/repo$/.exec(repo);
-    return { home, root: main ? main[1] || "/" : top };
+    return { home, root: main ? main[1] || "/" : top, top };
   }
   if (kind === "git") {
     const dir = /^gitdir:\s*(.+)$/m.exec(pointer)?.[1]?.trim();
-    if (!dir) return { home, root: top };
+    if (!dir) return { home, root: top, top };
     const gitdir = dir.startsWith("/") ? normalize(dir) : normalize(`${top}/${dir}`);
     const cut = gitdir.indexOf("/.git/worktrees/");
-    return { home, root: cut >= 0 ? gitdir.slice(0, cut) || "/" : top };
+    return { home, root: cut >= 0 ? gitdir.slice(0, cut) || "/" : top, top };
   }
-  return { home, root: null };
+  return { home, root: null, top: null };
 }
 
 /** The key a repository is matched by: its machine and its main folder. */
@@ -122,6 +123,37 @@ export function matchProjects(projects, roots, projectRoot) {
     const root = projectRoot(p);
     return Boolean(root) && keys.has(repoKey(p.machine, root));
   });
+}
+
+/** The repositories a session works in, as wb-side publishes them (repo-view.js): first the
+ *  matched projects in the projects' order, then the repositories no project names, in the
+ *  order of the session's folders. Each is `{ project, machine, folder, root, label }`:
+ *  `project` the project's id (null for none), `folder` the checkout the session works in
+ *  there, `root` the main repository and `label` the folder with `home` as `~`. The checkout is
+ *  the first of the session's folders in a workspace or worktree of that repository, else the
+ *  first terminal folder in it, else the space's folder. `resolved`: the
+ *  session's folders in sessionFolders order (the space's first), each parseRoot's result or
+ *  undefined while it is read; `projectRoot` as in matchProjects. A repository shows up once. */
+export function workingRepos(machine, resolved, projects, projectRoot, home) {
+  const m = machine ?? null;
+  const checkout = new Map();
+  const labelled = [...resolved.slice(1), ...resolved.slice(0, 1)];
+  for (const r of [...labelled.filter((x) => x?.top && x.top !== x.root), ...labelled]) {
+    if (r?.root && !checkout.has(r.root)) checkout.set(r.root, r.top || r.root);
+  }
+  const entry = (project, root) => {
+    const folder = checkout.get(root);
+    return { project, machine: m, folder, root, label: tildify(folder, home) };
+  };
+  const out = [], seen = new Set();
+  for (const p of matchProjects(projects, [...checkout.keys()].map((root) => repoKey(m, root)), projectRoot)) {
+    const root = projectRoot(p);
+    if (!seen.has(root)) { seen.add(root); out.push(entry(p.id, root)); }
+  }
+  for (const r of resolved) {
+    if (r?.root && !seen.has(r.root)) { seen.add(r.root); out.push(entry(null, r.root)); }
+  }
+  return out;
 }
 
 /** A git remote's GitHub page, or null for a remote not on github.com. */

@@ -13,6 +13,7 @@ const COPIES = {
   "segment.js": ["sb-limits", "sb-context", "sb-machines", "sb-session"],
   "format.js": ["sb-limits", "sb-context", "sb-session"],
   "board.js": ["change-board", "change-issue"],
+  "repo-view.js": ["wb-side", "change-issue", "cockpit-files", "jj-history"],
 };
 
 const read = (mod, file) => readFileSync(new URL(`mods/${mod}/${file}`, import.meta.url));

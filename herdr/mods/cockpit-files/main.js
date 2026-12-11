@@ -1,15 +1,19 @@
-// The cockpit's file tree: the repository of the focused agent, on that agent's machine, with
-// every file it changed since its first write marked. The repository is the agent terminal's
-// `herdr.folder` label (its own folder until the agent reports one), the base its entry in
-// `herdr.bases`. A click on a changed file opens `diff-view` from the base to the working copy;
+// The file tree of the right panel's Files: the repository the project view picker shows for the
+// shown space (repo-view.js), in the session's checkout there on its machine, with every file
+// changed since the session's first write marked. The base is the repository's entry in the
+// `herdr.bases` labels, the focused terminal's first, then any other terminal's. Before wb-side
+// published the session's repositories, the tree follows the focused agent: its terminal's
+// `herdr.folder` label (its own folder until the agent reports one) and its `herdr.bases`.
+// `bare: true` drops the surface background, as herdr's panels do inside the right panel. A click on a changed file opens `diff-view` from the base to the working copy;
 // a click on any other file opens it through the file viewer of `remote-links` (link.js and
 // markdown.js are copies of that mod's files). Works on jj and git repositories.
 import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex, Scrollbar, v_virtual_list } from "gpui-base";
-import { agents, focused, home, openOverlay, panes, spaces, terminals, theme, watchFolder } from "herdr";
+import { agents, focused, home, openOverlay, panes, props, shared, spaces, terminals, theme, watchFolder } from "herdr";
 import * as vcs from "./vcs.js";
 import { handleLink } from "./link.js";
 import { baseOf, flatten } from "./tree.js";
+import { REPO_VIEW, SESSION_REPOS, shownRepoOf } from "./repo-view.js";
 
 const COLOR = { A: "ansi2", M: "ansi4", D: "ansi1", R: "ansi8" };
 const ROW = 26;
@@ -29,8 +33,22 @@ function focusedAgent() {
   return { address, machine, folder, bases: term?.labels?.["herdr.bases"] ?? null };
 }
 
+/** What the tree shows, in focusedAgent's shape: the project view's repository, else the focused
+ *  agent. */
+function target() {
+  const space = spaces().find((s) => s.active), f = focused(), terms = terminals();
+  const repo = shownRepoOf({ space, published: shared(SESSION_REPOS), picks: shared(REPO_VIEW), focused: f, terminals: terms, panes: panes() });
+  if (!repo) return focusedAgent();
+  const mine = terms.find((t) => t.address === f?.terminal)?.labels?.["herdr.bases"];
+  const bases = [mine, ...terms.map((t) => t.labels?.["herdr.bases"])].filter(Boolean).join(":") || null;
+  return { address: f?.terminal ?? null, machine: repo.machine, folder: repo.folder, bases, repo: true };
+}
+
 export default class CockpitFiles extends View {
-  init(_props, cx) {
+  init(given, cx) {
+    // A block can start with empty init props; props() holds the layout's.
+    const p = given && Object.keys(given).length ? given : props();
+    this.bare = p?.bare === true;
     this.key = null;
     this.reset(null);
     cx.timer.every(REMOTE_EVERY, (cx) => { if (this.repo && this.repo.on !== null) this.refresh(cx); });
@@ -152,14 +170,14 @@ export default class CockpitFiles extends View {
 
   status() {
     if (!this.agent) return "No agent in focus";
-    if (!this.agent.folder) return "The agent has not reported its folder yet";
+    if (!this.agent.folder) return this.agent.repo ? "No folder" : "The agent has not reported its folder yet";
     if (this.error) return this.error;
     if (!this.repo || (this.loading && !this.entries.size)) return "Loading…";
     return null;
   }
 
   render(cx) {
-    const agent = focusedAgent();
+    const agent = target();
     const key = agent ? `${agent.machine ?? ""}\n${agent.folder ?? ""}` : null;
     if (key !== this.key) {
       this.key = key;
@@ -177,8 +195,8 @@ export default class CockpitFiles extends View {
     const where = (this.repo?.root ?? agent?.folder ?? "").replace(home(), "~");
     const changed = this.changes.size;
     const summary = !this.repo?.kind ? null : !this.base ? "no writes yet" : `${changed} changed`;
-    return v_flex().id("cockpit-files").size_full().min_h(0).bg(t.surface).text_color(t.foreground).text_size(13)
-      .child(h_flex().h(32).flex_none().px(12).gap(8).items_center().border_b(1).border_color(t.border).text_size(12)
+    return v_flex().id("cockpit-files").size_full().min_h(0).when(!this.bare, (el) => el.bg(t.surface)).text_color(t.foreground).text_size(13)
+      .child(h_flex().h(32).flex_none().px(this.bare ? 14 : 12).gap(8).items_center().border_b(1).border_color(t.border).text_size(this.bare ? 12.5 : 12)
         .child(div().flex_none().font_medium().child("Files"))
         .child(div().flex_1().min_w(0).truncate().text_color(t.dim)
           .child(agent?.machine ? `${agent.machine}:${where}` : where))

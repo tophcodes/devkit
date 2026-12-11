@@ -392,6 +392,19 @@
                           "max": 900,
                           "children": [
                             {
+                              "id": "repo-picker",
+                              "type": "block",
+                              "size": {
+                                "px": 40
+                              },
+                              "content": {
+                                "mod": "wb-side",
+                                "props": {
+                                  "part": "repo-picker"
+                                }
+                              }
+                            },
+                            {
                               "id": "panel-body",
                               "type": "stack",
                               "active": "files",
@@ -400,7 +413,7 @@
                                   "id": "files",
                                   "type": "block",
                                   "content": {
-                                    "mod": "files",
+                                    "mod": "cockpit-files",
                                     "props": {
                                       "bare": true
                                     }
@@ -410,7 +423,7 @@
                                   "id": "changes",
                                   "type": "block",
                                   "content": {
-                                    "mod": "changes",
+                                    "mod": "jj-history",
                                     "props": {
                                       "bare": true
                                     }

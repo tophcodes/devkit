@@ -10,16 +10,20 @@
 // (an idea's idea.md), the tasks as a read-only checklist under their headings, then design.md
 // and each spec delta, folded until clicked.
 // `picker: true` puts a change picker on top, which writes the selection itself: a field
-// showing the picked change that opens a filterable list of the shown space's changes, open
-// ones first and archived after. The picker preselects the focused terminal's `herdr.change`
-// label and follows it to another change, unless the person picked a different change by hand:
-// that pick holds until they pick the agent's change again or the space changes. A new space
-// starts on the agent's change, else on the last pick there (kept in localStorage per space).
+// showing the picked change that opens a filterable list of the shown repository's changes,
+// open ones first and archived after. The shown repository is the one the project view picker
+// shows for the shown space (repo-view.js), read in the session's checkout there; before wb-side
+// published any, it is the space's folder. The picker preselects the focused terminal's
+// `herdr.change` label when that terminal works in the shown repository and follows it to another
+// change, unless the person picked a different change by hand: that pick holds until they pick
+// the agent's change again or the space or repository changes. A new space or repository starts
+// on the agent's change, else on the last pick there (kept in localStorage).
 import { View, div, svg } from "gpui-kit";
 import { h_flex, v_flex, TextView, InputState, Input, ScrollHandle } from "gpui-base";
 import { agents, checking, exec, focused, home, panes, props, readTextFile, run, setShared, shared, spaces, terminals, theme } from "herdr";
 import { agentsOn, artifacts, changeDir, parseMeta, parseTasks, specDeltas, stage } from "./issue.js";
 import { COLUMNS, board, command, labelledAgents, parse, spaceFolder } from "./board.js";
+import { REPO_VIEW, SESSION_REPOS, shownRepoOf, within } from "./repo-view.js";
 
 // Each stage's label and theme colour.
 const STAGES = {
@@ -34,6 +38,9 @@ const STAGES = {
 const ROW = 30, TALL = 12;
 
 const selectionKey = (s) => (s ? JSON.stringify([s.on ?? null, s.root, s.change, Boolean(s.archived)]) : null);
+
+// The last pick's key in localStorage: the space and the repository's folder.
+const pickKey = (target) => `${target.space}\n${target.folder ?? ""}`;
 
 function savedPicks() {
   try {
@@ -54,8 +61,10 @@ export default class ChangeIssue extends View {
     // The folded sections the person opened, by key (`design`, `spec:<cap>`).
     this.opened = new Set();
     if (p?.picker) {
-      // `target`: the shown space as `{ key, space, on, folder }`; `root` and `cards`: its changes.
-      this.picker = { target: undefined, root: null, cards: [], loading: false, error: null,
+      // `target`: the shown repository as `{ key, space, on, folder, repo }`, `repo` its
+      // repo-view.js entry (null before wb-side published one); `root` and `cards`: its changes;
+      // `fresh`: its changes have not been read since it became the target.
+      this.picker = { target: undefined, root: null, cards: [], loading: false, error: null, fresh: false,
         open: false, at: 0, hand: null, followed: undefined, scroll: ScrollHandle.new() };
       this.input = InputState.new({ placeholder: "Find a change…" });
       this.input.on("change", (_e, cx) => { this.picker.at = 0; cx.notify(); });
@@ -131,14 +140,17 @@ export default class ChangeIssue extends View {
     }
   }
 
-  // The picker follows the shown space: another space clears the selection and reads its changes.
+  // The picker follows the shown repository: another space or repository clears the selection
+  // and reads its changes.
   followSpace(cx) {
     const pk = this.picker;
     const space = spaces().find((s) => s.active);
-    const folder = space ? spaceFolder(space, panes()) : null;
-    const next = space ? { key: `${space.id}\n${space.machine ?? ""}\n${folder ?? ""}`, space: space.id, on: space.machine, folder } : null;
+    const repo = shownRepoOf({ space, published: shared(SESSION_REPOS), picks: shared(REPO_VIEW), focused: focused(), terminals: terminals(), panes: panes() });
+    const folder = repo ? repo.folder : space ? spaceFolder(space, panes()) : null;
+    const on = repo ? repo.machine : space?.machine ?? null;
+    const next = space ? { key: `${space.id}\n${on ?? ""}\n${folder ?? ""}`, space: space.id, on, folder, repo } : null;
     if ((next?.key ?? null) === (pk.target?.key ?? null)) return;
-    const fresh = pk.target?.space !== next?.space;
+    const fresh = pk.target?.space !== next?.space || Boolean(repo || pk.target?.repo);
     pk.target = next;
     pk.root = null;
     pk.cards = [];
@@ -146,12 +158,13 @@ export default class ChangeIssue extends View {
     if (fresh) {
       pk.hand = null;
       pk.followed = undefined;
+      pk.fresh = true;
       if (!checking()) this.select(null);
     }
-    if (next) this.readChanges(cx, fresh);
+    if (next) this.readChanges(cx);
   }
 
-  readChanges(cx, fresh = false) {
+  readChanges(cx) {
     const pk = this.picker, target = pk.target;
     if (pk.loading || !target) return;
     pk.loading = true;
@@ -164,8 +177,10 @@ export default class ChangeIssue extends View {
         pk.root = root;
         pk.cards = COLUMNS.flatMap((c) => cols[c.id].map((card) => ({ ...card, stage: card.ready ? "ready" : c.id })));
         pk.error = root ? null : "No OpenSpec repository here";
-        if (fresh && root) {
-          const name = this.agentChange() ?? savedPicks()[target.space];
+        if (pk.fresh && root) {
+          pk.fresh = false;
+          const picks = savedPicks();
+          const name = this.agentChange() ?? picks[pickKey(target)] ?? picks[target.space];
           const card = pk.cards.find((c) => c.name === name);
           if (card) this.select(this.selectionOf(card));
         }
@@ -174,15 +189,21 @@ export default class ChangeIssue extends View {
       } finally {
         pk.loading = false;
         cx.notify();
+        // The target changed while this read ran: read the new one.
+        if (pk.target && pk.target !== target) this.readChanges(cx);
       }
     });
   }
 
-  // The `herdr.change` label of the focused terminal, or null.
+  // The `herdr.change` label of the focused terminal, or null. Null too when the terminal's
+  // `herdr.folder` lies outside the shown repository.
   agentChange() {
     const address = focused()?.terminal;
     if (!address) return null;
-    return terminals().find((t) => t.address === address)?.labels?.["herdr.change"] || null;
+    const labels = terminals().find((t) => t.address === address)?.labels;
+    const repo = this.picker?.target?.repo, folder = labels?.["herdr.folder"];
+    if (repo && folder && !within(folder, repo.folder) && !within(folder, repo.root)) return null;
+    return labels?.["herdr.change"] || null;
   }
 
   // Selects the focused agent's change when its label names another one, unless a hand pick holds.
@@ -208,7 +229,7 @@ export default class ChangeIssue extends View {
     if (!card) return;
     this.select(this.selectionOf(card));
     pk.hand = card.name === this.agentChange() ? null : card.name;
-    if (!checking()) localStorage.setItem("picks", JSON.stringify({ ...savedPicks(), [pk.target.space]: card.name }));
+    if (!checking()) localStorage.setItem("picks", JSON.stringify({ ...savedPicks(), [pickKey(pk.target)]: card.name }));
     this.closePicker();
   }
 

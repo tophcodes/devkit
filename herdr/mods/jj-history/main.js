@@ -1,5 +1,8 @@
-// The History tab of the cockpit: the jj history of the focused agent's repository, read
-// from the folder its `herdr.folder` label names, on the machine its space lives on.
+// The right panel's Version control: the jj history of the repository the project view picker
+// shows for the shown space (repo-view.js), read in the session's checkout there on its machine,
+// so `@` is the session's working copy. Before wb-side published the session's repositories, it
+// follows the focused agent: the folder its `herdr.folder` label names, on its space's machine.
+// `bare: true` drops the surface background, as herdr's panels do inside the right panel.
 // Three views: the agent's work (vcs.AGENT_REVSET), the revset `jj log` uses without
 // arguments, and the operation log. A click on a commit opens diff-view with that
 // commit's changes against its first parent.
@@ -11,7 +14,8 @@
 import { View, div, PathBuilder } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
 import { agents, terminals, spaces, focused, layout, readTextFile, watchFolder, openOverlay,
-  theme, settings, checking, window as appWindow } from "herdr";
+  theme, settings, checking, panes, props, shared, window as appWindow } from "herdr";
+import { REPO_VIEW, SESSION_REPOS, shownRepoOf } from "./repo-view.js";
 import { graph, opLog, AGENT_REVSET, LIMIT } from "./vcs.js";
 import { layout as lanes } from "./lanes.js";
 import { commitRow, diffProps, segments, storeDir, onScreen, holds, laneColor } from "./rows.js";
@@ -23,9 +27,13 @@ const REMOTE_POLL = 10000;
 const LOCAL_POLL = 60000;
 const MODES = [["work", "Agent's work"], ["log", "jj log"], ["ops", "Operations"]];
 
-// The agent the cockpit serves: the one an agent block shows, else the focused one.
+// The project view's repository, else the agent the cockpit serves: the one an agent block
+// shows, else the focused one.
 function focusTarget() {
   const f = focused();
+  const space = spaces().find((s) => s.active);
+  const repo = shownRepoOf({ space, published: shared(SESSION_REPOS), picks: shared(REPO_VIEW), focused: f, terminals: terminals(), panes: panes() });
+  if (repo) return { key: `repo\n${repo.machine ?? ""}\n${repo.folder}`, agent: null, root: repo.folder, on: repo.machine };
   const all = agents();
   const a = all.find((x) => x.address === f?.agent) ?? all.find((x) => x.focused);
   if (!a) return null;
@@ -43,7 +51,10 @@ function shown() {
 }
 
 export default class History extends View {
-  init(_props, cx) {
+  init(given, cx) {
+    // A block can start with empty init props; props() holds the layout's.
+    const p = given && Object.keys(given).length ? given : props();
+    this.bare = p?.bare === true;
     this.mode = "work";
     this.target = null;
     this.data = null;
@@ -149,7 +160,7 @@ export default class History extends View {
 
   render() {
     const t = theme();
-    return v_flex().id("root").size_full().bg(t.surface).p(8).gap(8).text_size(13).text_color(t.foreground)
+    return v_flex().id("root").size_full().when(!this.bare, (el) => el.bg(t.surface)).p(8).gap(8).text_size(13).text_color(t.foreground)
       .child(this.header(t))
       .child(v_flex().id("rows-card").flex_1().min_h(0).rounded(10).border(1).border_color(t.border).bg(t.background)
         .overflow_hidden().child(this.body(t)));

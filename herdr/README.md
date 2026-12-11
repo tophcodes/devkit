@@ -59,17 +59,28 @@ runs along the bottom. This folder mirrors the herdr-app home
   progress and archived, side by side, and `mods/change-issue` beside it shows
   the change whose card was clicked, kept in the shared state
   `change-board.selected`. A click on a session returns to the tabs, and so
-  does any other change of the shown tab within the space. A third panel
-  button, OpenSpec, beside Files and Changes, shows `mods/change-issue` with a
-  change picker in the right panel. The picker starts on the change the focused
-  terminal's `herdr.change` label names and follows that label, until the
-  person picks another change by hand; its pick is the shared state
-  `openspec-panel.selected`. change-issue lays a change out like a GitHub
+  does any other change of the shown tab within the space. The upper three
+  panel buttons show a repository of the session: Files shows
+  `mods/cockpit-files`, Version control `mods/jj-history`, and Changes
+  `mods/change-issue` with a change picker. Above them the project view
+  picker, `mods/wb-side` with `{ part: "repo-picker" }`, names the repository
+  they show: one of the repositories the session works in, which wb-side
+  publishes per space in the shared state `wb-side.sessionProjects` with the
+  session's checkout in each. A pick from its list holds per space in the
+  shared state `wb.repoView`; without one, the panels show the repository the
+  focused terminal works in, else the session's first. `repo-view.js` holds
+  that choice; wb-side, change-issue, cockpit-files and jj-history hold
+  identical copies of it. The change picker lists the shown repository's
+  changes. It starts on the change the focused terminal's `herdr.change` label
+  names when that terminal works in the shown repository and follows that
+  label, until the person picks another change by hand; its pick is the shared
+  state `openspec-panel.selected`. change-issue lays a change out like a GitHub
   issue in one column: the stage and task progress, the agents labelled with
   the change, its artifacts, the proposal, the tasks as a checklist, and the
   design and spec deltas. change-board and change-issue hold `board.js`; keep
   the copies identical. A fourth panel button, Artifacts, shows
-  `mods/session-artifacts` in the right panel.
+  `mods/session-artifacts` in the right panel, without the project view
+  picker.
 - `mods/remote-links`: the layout's file viewer and link handler. A Ctrl-click
   on a file in any terminal, on this machine or another one, opens an image, a
   Markdown file or a text file in a dialog: the Markdown file with its relative
@@ -95,8 +106,9 @@ runs along the bottom. This folder mirrors the herdr-app home
   every 10 seconds while the window is active and keeps the figures in shared
   state `sb-machines.stats`. All four hold `segment.js`, and sb-limits,
   sb-context and sb-session hold `format.js`; keep the copies identical.
-- `mods/cockpit-files`: the focused agent's repository tree, on the agent's
-  machine, with every file changed since the agent's first write marked. A
+- `mods/cockpit-files`: the tree of the project view's repository, on its
+  machine (the focused agent's repository before wb-side published one), with
+  every file changed since the session's first write marked. A
   click on a changed file opens its diff in `mods/diff-view`, a click on any
   other file opens it through the file viewer. It holds copies of
   `vcs.js` from `mods/jj-history` and of `link.js`, `markdown.js` and `text.js` from
@@ -176,10 +188,11 @@ folders into the remote herdr-app home over SSH on every change, and the
 running window there reloads. The copies replace the links on that machine;
 `ln -sfh` restores them afterwards.
 
-The History tab of the cockpit column is the mod `mods/jj-history`. It shows
-the jj history of the focused agent's repository: the folder its terminal's
-`herdr.folder` label names, on the machine of the agent's space, so `@` is the
-agent's working copy. A switch at the top picks one of three views. Agent's
+The Version control panel is the mod `mods/jj-history`. It shows the jj
+history of the project view's repository, read in the session's checkout on
+its machine, so `@` is the session's working copy. Before wb-side published the
+session's repositories, it shows the focused agent's repository: the folder its
+terminal's `herdr.folder` label names, on the machine of the agent's space. A switch at the top picks one of three views. Agent's
 work shows the commits from where `@` forked off the trunk up to `@`. jj log
 shows the revset `jj log` uses without arguments in that folder. Operations
 lists the operation log. A commit row carries the change ID, the first line of

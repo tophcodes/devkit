@@ -2,8 +2,9 @@
 // repository, a change's task count and a project's GitHub page, each one `exec` on the
 // folder's machine. A value is read once; a failed read (a machine away) is tried again after
 // RETRY_MS on the next render that asks for it.
-import { appHome, checking, exec, shared, spaces, terminals } from "herdr";
-import { REMOTE_SCRIPT, ROOT_SCRIPT, countTasks, githubUrl, iconNames, matchProjects, parseRoot, repoKey, sessionChange, sessionFolders, tasksPath } from "./projects.js";
+import { appHome, checking, exec, setShared, shared, spaces, terminals } from "herdr";
+import { REMOTE_SCRIPT, ROOT_SCRIPT, countTasks, githubUrl, iconNames, matchProjects, parseRoot, repoKey, sessionChange, sessionFolders, tasksPath, workingRepos } from "./projects.js";
+import { SESSION_REPOS } from "./repo-view.js";
 
 // Reads running at once: a machine's core runs at most 16 execs.
 const AT_ONCE = 6;
@@ -109,6 +110,24 @@ export class Lookups {
       if (root) keys.push(repoKey(machine, root));
     }
     return matchProjects(list, keys, (p) => this.projectRoot(p, cx));
+  }
+
+  /** The repositories a session works in, as projects.js `workingRepos` lists them. */
+  workingRepos(space, list, terms, cx) {
+    const machine = space.machine ?? null;
+    const resolved = sessionFolders(space, terms).map((f) => this.root(machine, f, cx));
+    return workingRepos(machine, resolved, list, (p) => this.projectRoot(p, cx), this.home(machine, cx));
+  }
+
+  /** Writes every space's repositories into the shared `wb-side.sessionProjects`
+   *  (repo-view.js), only when they differ from what this copy wrote last. */
+  publish(all, list, terms, cx) {
+    if (checking()) return;
+    const value = Object.fromEntries(all.map((s) => [s.id, this.workingRepos(s, list, terms, cx)]));
+    const text = JSON.stringify(value);
+    if (text === this.published) return;
+    this.published = text;
+    setShared(SESSION_REPOS, value);
   }
 
   /** The home folder of a machine, as its last read reported it, or "" until one answers. */

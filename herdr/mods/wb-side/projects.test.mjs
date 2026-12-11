@@ -7,7 +7,7 @@ import { spawnSync } from "node:child_process";
 import {
   FOLDERS_SCRIPT, ROOT_SCRIPT, adoptedFolder, basename, completeFolder, countTasks, defaultName, filterIcons, githubUrl, iconNames,
   matchFolders, matchProjects, moveItem, normalize, parseRoot, projectFrom, repoKey, sessionBookmark, splitPath,
-  sessionChange, sessionFolders, tildify,
+  sessionChange, sessionFolders, tildify, workingRepos,
 } from "./projects.js";
 
 const terms = [
@@ -46,16 +46,16 @@ test("tasks count every checkbox, the ticked ones as done", () => {
 
 test("a jj workspace resolves to its main repository", () => {
   const out = "/home/me\njj\n/home/me/sessions/b/devkit-b\n../../../../code/devkit/.jj/repo\n";
-  assert.deepEqual(parseRoot(out), { home: "/home/me", root: "/home/me/code/devkit" });
-  assert.deepEqual(parseRoot("/home/me\njj\n/home/me/code/devkit\n"), { home: "/home/me", root: "/home/me/code/devkit" });
-  assert.deepEqual(parseRoot("/home/me\njj\n/w\n/abs/main/.jj/repo\n"), { home: "/home/me", root: "/abs/main" });
+  assert.deepEqual(parseRoot(out), { home: "/home/me", root: "/home/me/code/devkit", top: "/home/me/sessions/b/devkit-b" });
+  assert.deepEqual(parseRoot("/home/me\njj\n/home/me/code/devkit\n"), { home: "/home/me", root: "/home/me/code/devkit", top: "/home/me/code/devkit" });
+  assert.deepEqual(parseRoot("/home/me\njj\n/w\n/abs/main/.jj/repo\n"), { home: "/home/me", root: "/abs/main", top: "/w" });
 });
 
 test("a git worktree resolves to its main repository, a plain checkout to itself", () => {
-  assert.deepEqual(parseRoot("/h\ngit\n/h/wt\ngitdir: /h/code/x/.git/worktrees/wt\n"), { home: "/h", root: "/h/code/x" });
-  assert.deepEqual(parseRoot("/h\ngit\n/h/code/x\n"), { home: "/h", root: "/h/code/x" });
-  assert.deepEqual(parseRoot("/h\n"), { home: "/h", root: null });
-  assert.deepEqual(parseRoot(""), { home: "", root: null });
+  assert.deepEqual(parseRoot("/h\ngit\n/h/wt\ngitdir: /h/code/x/.git/worktrees/wt\n"), { home: "/h", root: "/h/code/x", top: "/h/wt" });
+  assert.deepEqual(parseRoot("/h\ngit\n/h/code/x\n"), { home: "/h", root: "/h/code/x", top: "/h/code/x" });
+  assert.deepEqual(parseRoot("/h\n"), { home: "/h", root: null, top: null });
+  assert.deepEqual(parseRoot(""), { home: "", root: null, top: null });
 });
 
 test("normalize folds . and ..", () => {
@@ -73,7 +73,7 @@ test("the root script finds the main repository of a jj workspace, a repo and no
   writeFileSync(join(dir, "sessions/b/devkit-b/.jj/repo"), "../../../../code/devkit/.jj/repo");
   mkdirSync(join(dir, "plain/sub"), { recursive: true });
   mkdirSync(join(dir, "gitrepo/.git"), { recursive: true });
-  const run = (folder) => parseRoot(spawnSync("/bin/sh", ["-c", ROOT_SCRIPT, "sh", folder], { encoding: "utf8", env: { ...process.env, HOME: dir } }).stdout);
+  const run = (folder) => { const { home, root } = parseRoot(spawnSync("/bin/sh", ["-c", ROOT_SCRIPT, "sh", folder], { encoding: "utf8", env: { ...process.env, HOME: dir } }).stdout); return { home, root }; };
   const main = join(dir, "code/devkit");
   assert.deepEqual(run(join(dir, "sessions/b/devkit-b/openspec/changes")), { home: dir, root: main });
   assert.deepEqual(run("~/code/devkit/herdr/mods"), { home: dir, root: main });
@@ -199,4 +199,26 @@ test("muster's session list names the new session's workspace folder", () => {
   assert.equal(adoptedFolder(out, "s-x"), "/home/me/sessions/s-x/devkit-s-x");
   assert.equal(adoptedFolder(out, "s-y"), null);
   assert.equal(adoptedFolder("session s-x at /x\n", "s-x"), null);
+});
+
+test("a session's repositories: matched projects first, in the projects' order, then the others; a workspace before the main checkout", () => {
+  const projects = [{ id: "devkit", machine: null }, { id: "infra", machine: null }, { id: "far", machine: "fram" }];
+  const roots = { devkit: "/h/code/devkit", infra: "/h/infra", far: "/h/x" };
+  const resolved = [
+    { home: "/h", root: "/h/infra", top: "/h/infra" },
+    { home: "/h", root: "/h/code/devkit", top: "/h/code/devkit" },
+    { home: "/h", root: "/h/infra", top: "/h/s/u/infra-u" },
+    { home: "/h", root: "/h/x", top: "/h/x" },
+    undefined,
+    { home: "/h", root: "/h/code/devkit", top: "/h/s/w/devkit-w" },
+    { home: "/h", root: null, top: null },
+  ];
+  assert.deepEqual(workingRepos(null, resolved, projects, (p) => roots[p.id], "/h"), [
+    { project: "devkit", machine: null, folder: "/h/s/w/devkit-w", root: "/h/code/devkit", label: "~/s/w/devkit-w" },
+    { project: "infra", machine: null, folder: "/h/s/u/infra-u", root: "/h/infra", label: "~/s/u/infra-u" },
+    { project: null, machine: null, folder: "/h/x", root: "/h/x", label: "~/x" },
+  ]);
+  assert.deepEqual(workingRepos(null, [{ root: "/h/infra", top: "/h/infra" }], [], () => null, "/h"),
+    [{ project: null, machine: null, folder: "/h/infra", root: "/h/infra", label: "~/infra" }]);
+  assert.deepEqual(workingRepos(null, [undefined], projects, (p) => roots[p.id], "/h"), []);
 });

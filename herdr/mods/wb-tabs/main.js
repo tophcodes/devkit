@@ -5,7 +5,8 @@
 // children in the right panel or hide it. The panel buttons are left out while the view stack
 // shows the board, which has no panel. The rail also keeps the sidebar's fold mode and the
 // left margin in step, brings the tabs back when the shown tab changes, and restores each
-// space's panel when the shown space changes.
+// space's panel when the shown space changes. The project view picker over the panel
+// (`repo-picker`) shows only while a repository panel does.
 import { View, div, svg } from "gpui-kit";
 import { Button, v_flex } from "gpui-base";
 import { spaces, checking, run, theme, window, shared, setShared, layout } from "herdr";
@@ -132,6 +133,11 @@ export default class Rail extends View {
     const enabled = [...new Set([...(shared("workspace.panels") ?? ["files", "changes"]), "openspec", "artifacts"])];
     const panel = findNode(root, "panel"), body = findNode(root, "panel-body");
     this.syncPanel(space, panel, body, enabled, cx);
+    // The project view picker on top of the panel serves the repository panels only.
+    const picker = findNode(root, "repo-picker");
+    const repoPanel = PANELS.find(p => p.id === body?.active)?.scope === "repo";
+    if (picker && Boolean(picker.hidden) === repoPanel)
+      run(repoPanel ? "layout.show" : "layout.hide", { id: "repo-picker" });
 
     const stop = (_e, cx) => cx.stop_propagation();
     const button = (id, icon, label, action, on = false) => div().id(id).size(28).flex_none().flex().items_center().justify_center()

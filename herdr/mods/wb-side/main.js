@@ -1,19 +1,24 @@
 // Herdr's shipped sheet-side mod, cloned with mod.clone from herdr-app 0.1.21.
 // Its spaces part lists the active sessions (spaces.js), its projects part the registered
-// projects (projectlist.js); the project dialog opens as an overlay of this mod.
+// projects (projectlist.js), its repo-picker part the right panel's project view picker
+// (repopicker.js); the project dialog opens as an overlay of this mod. The spaces part also
+// publishes the repositories each session works in (lookups.js `publish`).
 import { View, div, image } from "gpui-kit";
 import { h_flex, v_flex, ScrollHandle } from "gpui-base";
-import { agents, checking, keys, layout, openOverlay, props, run, spaces, theme, updates, window } from "herdr";
+import { agents, checking, keys, layout, openOverlay, props, run, spaces, terminals, theme, updates, window } from "herdr";
 import { AgentList, groupedBySpace } from "./agents.js";
 import { SidebarMenu, formatShortcut, icon } from "./menus.js";
 import { SpaceList } from "./spaces.js";
 import { ProjectDialog, ProjectList, openProjectDialog } from "./projectlist.js";
+import { RepoMenu, RepoPicker } from "./repopicker.js";
+import { projects } from "./lookups.js";
 import { SIDEBAR, DEFAULT_SIDEBAR_WIDTH, expanded, findNode, sidebarMode, rememberWidth, toggleSidebar } from "./sidebar.js";
 
 export default class SheetSide extends View {
   init(given, cx) {
     // An overlay can start with empty init props; props() has them then.
     const options = given && Object.keys(given).length ? given : props();
+    if (options?.menu === "repos") { this.menu = new RepoMenu(options, cx); return; }
     if (options?.menu) { this.menu = new SidebarMenu(options, cx); return; }
     if (options?.dialog === "project") { this.dialog = new ProjectDialog(options, cx); return; }
     this.part = options?.part ?? "spaces";
@@ -23,6 +28,8 @@ export default class SheetSide extends View {
       this.scroll = ScrollHandle.new();
     } else if (this.part === "projects") {
       this.projects = new ProjectList();
+    } else if (this.part === "repo-picker") {
+      this.repoPicker = new RepoPicker();
     } else if (this.part === "agents") {
       this.agents = new AgentList(cx, persist);
     }
@@ -111,6 +118,7 @@ export default class SheetSide extends View {
     const searchRow = mac && !narrow && !window()?.fullscreen;
     const allSpaces = spaces();
     const spaceRows = this.spaces.rows(t, narrow, allSpaces, cx);
+    this.spaces.lookups.publish(allSpaces, projects(), terminals(), cx);
     const active = allSpaces.find(s => s.active)?.id;
     if (active !== this.revealed || this.spaces.activeAt !== this.revealedAt || this.narrow !== narrow) {
       this.revealed = active;
@@ -180,6 +188,7 @@ export default class SheetSide extends View {
       case "top": return this.top(t, narrow, window()?.platform === "macos", width);
       case "foot": return this.footer(t, narrow);
       case "agents": return this.agents ? this.agentList(t, narrow) : div().size_full();
+      case "repo-picker": return this.repoPicker ? this.repoPicker.render(t) : div().size_full();
       case "projects": return this.projects ? this.projectList(t, narrow, cx) : div().size_full();
       default: return this.spaces ? this.spaceList(t, narrow, window()?.platform === "macos", width, cx) : div().size_full();
     }
