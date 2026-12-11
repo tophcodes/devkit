@@ -6,11 +6,13 @@
 // shows the board, which has no panel. The rail also keeps the sidebar's fold mode and the
 // left margin in step, brings the tabs back when the shown tab changes, and restores each
 // space's panel when the shown space changes. The project view picker over the panel
-// (`repo-picker`) shows only while a repository panel does.
+// (`repo-picker`) shows only while a repository panel does. With `{ part: "tabs" }` the mod draws
+// the session bar over the sheet instead (session-bar.js).
 import { View, div, svg } from "gpui-kit";
 import { Button, v_flex } from "gpui-base";
-import { spaces, checking, run, theme, window, shared, setShared, layout } from "herdr";
+import { spaces, checking, run, theme, window, shared, setShared, layout, props } from "herdr";
 import { SIDEBAR, DEFAULT_SIDEBAR_WIDTH, expanded, findNode, railWidth, sidebarMode, sidebarWidthKey, resizeSidebar, rememberWidth, toggleSidebar, hideSidebar, showSidebar } from "./sidebar.js";
+import SessionBar from "./session-bar.js";
 
 // The panel buttons, top to bottom, in two groups divided by a line: the repository's (files,
 // version control, OpenSpec changes) above, the session's (shared artifacts, context) below.
@@ -37,7 +39,11 @@ function savedPanels() {
 }
 
 export default class Rail extends View {
-  init() {}
+  init(given, cx) {
+    // A block can start with empty init props; props() holds the layout's.
+    const p = given && Object.keys(given).length ? given : props();
+    if (p?.part === "tabs") this.bar = new SessionBar(cx);
+  }
 
   // The board shows until another tab is chosen in the same space, or no space is shown.
   syncView(space, selected, boardShown) {
@@ -118,6 +124,7 @@ export default class Rail extends View {
   }
 
   render(cx) {
+    if (this.bar) return this.bar.render(cx);
     const t = theme();
     const space = spaces().find(p => p.active);
     const selected = (space?.tabs ?? []).find(tab => tab.active)?.id;

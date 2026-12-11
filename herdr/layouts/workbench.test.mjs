@@ -80,9 +80,12 @@ test("the sidebar lists sessions over projects, and the view stack switches tabs
   assert.deepEqual(byId.get("view").children.map((c) => c.id), ["tabs-view", "board-view"]);
 });
 
-test("no tab row: the work column runs from a top margin to the status bar, the rail sits at the right edge", () => {
+test("the work column runs from the session bar to the status bar, the rail sits at the right edge", () => {
   assert.equal(byId.get("tabs"), undefined);
-  assert.deepEqual(byId.get("work").children.map((c) => c.id), ["work-top", "work-body", "status-bar"]);
+  assert.deepEqual(byId.get("work").children.map((c) => c.id), ["session-bar", "work-body", "status-bar"]);
+  const bar = byId.get("session-bar");
+  assert.equal(bar.window_drag, true);
+  assert.deepEqual(bar.content, { mod: "wb-tabs", props: { part: "tabs" } });
   const rail = layout.children.at(-1);
   assert.equal(rail.id, "rail");
   assert.equal(rail.window_drag, true);

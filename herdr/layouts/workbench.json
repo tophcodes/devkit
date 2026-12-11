@@ -307,12 +307,18 @@
       "resizable": false,
       "children": [
         {
-          "id": "work-top",
-          "type": "row",
+          "id": "session-bar",
+          "type": "block",
           "size": {
-            "px": 8
+            "px": 38
           },
-          "children": []
+          "window_drag": true,
+          "content": {
+            "mod": "wb-tabs",
+            "props": {
+              "part": "tabs"
+            }
+          }
         },
         {
           "id": "work-body",

@@ -66,6 +66,21 @@ runs along the bottom. This folder mirrors the herdr-app home
 - `mods/workbench-pane`: the header of each pane in the cockpit, with the
   program, its folder and the agent's state, and buttons that split, zoom and
   close the pane.
+- `mods/wb-tabs` with `{ part: "tabs" }`: the session bar over the sheet, a
+  segmented card for the shown session. Agent stands for the session's agent
+  tab. After it, while the session's helix tab runs hx, a horizontally
+  scrolling group holds one pill per buffer hx has open, in hx's buffer order:
+  the file name, with the path relative to the repository as tooltip. The
+  segment of the shown tab takes the sheet's colour and feet; in the group, the
+  pill of hx's focused buffer is highlighted while the helix tab shows. A click
+  on Agent shows the agent tab, a click on a pill shows the helix tab and
+  switches hx to that buffer, and the × a pill shows on hover closes that
+  buffer in hx (a modified one stays open with hx's error). The pills mirror
+  the buffers file the hx writes (see `mods/cockpit-files`), read on the
+  session's machine every second while the window is visible, and on every
+  change to its folder on this computer. Without that file the bar shows Agent
+  alone. Where empty, the bar drags the window. `session-bar.js` draws it,
+  `bar.js` holds its model, tested by `bar.test.mjs`.
 - `mods/wb-tabs`: the rail at the window's right edge, started from herdr-app's
   `sheet-tabs`; the window has no tab row. The rail holds the window buttons
   where the window draws none, the button that shows a hidden sidebar, and
