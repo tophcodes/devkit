@@ -46,11 +46,11 @@ test("menuItems lays out a file's menu", () => {
   assert.ok(items.every((it) => !it.disabled));
 });
 
-test("menuItems disables the entries that need a local file for a file on another machine", () => {
+test("menuItems disables Show in folder for a file on another machine", () => {
   const items = menuItems("/home/ada/report.md", { pinned: true, machine: "fram" });
   assert.equal(labels(items).at(-1), "Unpin");
   const disabled = items.filter((it) => it.disabled);
-  assert.deepEqual(disabled.map((it) => it.id), ["open-default", "show", "copy-file"]);
+  assert.deepEqual(disabled.map((it) => it.id), ["show"]);
   assert.ok(disabled.every((it) => it.tooltip === "On fram"));
 });
 

@@ -13,8 +13,9 @@
 // files), a loopback URL on another machine through the same viewer's URL rule, any other URL
 // in the browser of this machine. A right click opens the menu actions.js lays out: for a file
 // Open, Open in default app, Show in folder, Copy path, Copy file and Pin or Unpin; for a URL
-// Open in browser, Copy link and Pin or Unpin. For a file on another machine, Open in default app,
-// Show in folder and Copy file are disabled. Copy path copies the path as the session sees it.
+// Open in browser, Copy link and Pin or Unpin. For a file on another machine, Open in default app
+// and Copy file act on a copy that link.js fetches into the cache, as a Ctrl-click does, and Show
+// in folder is disabled. Copy path copies the path as the session sees it.
 //
 // With props `{ menu: true, ... }` the mod draws that menu as a popup.
 import { View, div, svg } from "gpui-kit";
@@ -22,7 +23,7 @@ import { h_flex, v_flex } from "gpui-base";
 import { agents, checking, closeOverlay, exec, focused, layout, notify, openOverlay, props, setShared, shared, spaces, terminals, theme, window } from "herdr";
 import { copyFileCommand, menuItems, openCommand, revealCommands } from "./actions.js";
 import { READ, absolute, ago, display, emptyList, entriesOf, merge, newestFirst, parseRead, pinKey, sessionOf, togglePin } from "./artifacts.js";
-import { handleLink } from "./link.js";
+import { handleLink, localPath } from "./link.js";
 
 const MOD = "session-artifacts";
 const PINS = "session-artifacts.pins";
@@ -252,13 +253,13 @@ export default class Artifacts extends View {
     const path = absolute(target, src.home);
     try {
       if (id === "open") await open(target, src);
-      else if (id === "open-default") await run(openCommand(await onMac(), path));
+      else if (id === "open-default") await run(openCommand(await onMac(), await localPath(src.machine, path)));
       else if (id === "show") await reveal(path);
       else if (id === "copy-path") {
         cx.write_to_clipboard(path);
         notify({ title: "Copied", body: path, level: "success", timeout: 2000 });
       } else if (id === "copy-file") {
-        await run(copyFileCommand(await onMac(), path));
+        await run(copyFileCommand(await onMac(), await localPath(src.machine, path)));
         notify({ title: "Copied file", body: path, level: "success", timeout: 2000 });
       } else if (id === "pin") setShared(PINS, togglePin(shared(PINS), key, target));
     } catch (e) {
