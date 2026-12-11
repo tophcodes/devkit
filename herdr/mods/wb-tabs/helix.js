@@ -48,8 +48,11 @@ export const buffersPath = (spaceId, place = TAB) => `${handoffPath(spaceId, pla
 // $1: the label, $2: the folder hx starts in, $3: the file. hc labels the terminal it runs in
 // ($HC_TERMINAL_ID); a failed label leaves hx running unlabelled. herdr runs a new tab's or
 // pane's argv in the person's shell and keeps that shell once the argv ends, so after hx the
-// script ends its own terminal, and with it the tab or pane.
-const START = 'hc label "$HC_TERMINAL_ID" "$1" >/dev/null 2>&1; cd "$2" || exit; hx "$3"; hc kill "$HC_TERMINAL_ID" >/dev/null 2>&1';
+// script ends its own terminal, and with it the tab or pane. That shell (fish -c) runs the argv
+// in its own process group, which the core reports as the terminal's foreground program; `set -m`
+// gives hx a group of its own that holds the terminal, so the foreground program is hx while it
+// runs, which is how the mods tell a running hx (`running`).
+const START = 'set -m; hc label "$HC_TERMINAL_ID" "$1" >/dev/null 2>&1; cd "$2" || exit; hx "$3"; hc kill "$HC_TERMINAL_ID" >/dev/null 2>&1';
 
 /** The argv of a new hx in `place`: `file` (absolute) open, started in `folder`, labelled for
  *  `spaceId`. */
@@ -85,19 +88,22 @@ const HX = /(^|\/)\.?hx(-wrapped)?$/;
 const labelled = (t, spaceId, machine, place) => t.state === "live" && t.labels?.[place.label] === localId(spaceId)
   && machineOfAddress(t.address) === (machine ?? null);
 const running = (t) => HX.test(t.foreground?.argv?.[0] ?? "hx");
+const newestFirst = (a, b) => (b.created_ms ?? 0) - (a.created_ms ?? 0);
 
 /** The space's hx in `place` among herdr's `terminals()`: live, labelled for the space, on the
- *  space's machine (null: this one) and with hx still in the foreground. Null when none runs. */
+ *  space's machine (null: this one) and with hx still in the foreground; the newest of several.
+ *  Null when none runs. */
 export function helixOf(terminals, spaceId, machine, place = PANE) {
-  return terminals.find((t) => labelled(t, spaceId, machine, place) && running(t)) ?? null;
+  return terminals.filter((t) => labelled(t, spaceId, machine, place) && running(t)).sort(newestFirst)[0] ?? null;
 }
 
 /** The space's helix tab: `{ address, tab, folder, running }` from herdr's `terminals()`, `running`
  *  false once hx has exited there and a shell took over. The tab is the terminal's `herdr.tab`
  *  label (prefixed with the machine, as `spaces()` names remote tabs), else its pane's tab in
- *  `panes()`. Null without one. */
+ *  `panes()`. Of several, the newest with hx running counts, else the newest. Null without one. */
 export function helixTab(terminals, panes, spaceId, machine) {
-  const t = terminals.find((t) => labelled(t, spaceId, machine, TAB));
+  const all = terminals.filter((t) => labelled(t, spaceId, machine, TAB)).sort(newestFirst);
+  const t = all.find(running) ?? all[0];
   if (!t) return null;
   const label = t.labels["herdr.tab"];
   const tab = label ? (machine ? `${machine}/${label}` : label) : panes.find((p) => p.terminal === t.address)?.tab;

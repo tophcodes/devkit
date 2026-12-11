@@ -33,7 +33,8 @@ function runStart(argv) {
   const bin = join(dir, "bin");
   mkdirSync(bin);
   writeFileSync(join(bin, "hc"), `#!/bin/sh\nprintf '%s\\n' "$@" >> "${dir}/hc"\n`);
-  writeFileSync(join(bin, "hx"), `#!/bin/sh\n{ pwd; printf '%s\\n' "$HERDR_OPEN" "$@"; } > "${dir}/hx"\n`);
+  // hx also records its pid and its process group.
+  writeFileSync(join(bin, "hx"), `#!/bin/sh\n{ pwd; printf '%s\\n' "$HERDR_OPEN" "$@"; echo $$; cut -d' ' -f5 /proc/$$/stat; } > "${dir}/hx"\n`);
   chmodSync(join(bin, "hc"), 0o755);
   chmodSync(join(bin, "hx"), 0o755);
   try {
@@ -55,6 +56,18 @@ test("a new hx labels its terminal, starts in the folder with the file and HERDR
   }
 });
 
+// herdr runs the argv under `fish -c`, which keeps it in fish's process group: without a group
+// of its own, hx never becomes the terminal's foreground program.
+test("a new hx leads its own process group", () => {
+  const folder = mkdtempSync(join(tmpdir(), "wb-repo "));
+  try {
+    const r = runStart(startArgv("s3", folder, `${folder}/a.md`));
+    assert.equal(r.hx[3], r.hx[4]);
+  } finally {
+    rmSync(folder, { recursive: true, force: true });
+  }
+});
+
 test("the handoff write puts the path, spaces kept, into the space's file", () => {
   const args = handoffArgs("s3", "/x/a b.md");
   assert.equal(args[3], "/tmp/herdr-wb-helix-s3");
@@ -67,7 +80,7 @@ test("the handoff write puts the path, spaces kept, into the space's file", () =
   }
 });
 
-const term = (address, labels, fg = "hx", state = "live") => ({ address, labels, state, foreground: fg ? { argv: [fg] } : null });
+const term = (address, labels, fg = "hx", state = "live", created_ms = 0) => ({ address, labels, state, created_ms, foreground: fg ? { argv: [fg] } : null });
 
 test("helixOf finds the space's live hx on the space's machine", () => {
   const terms = [
@@ -159,4 +172,18 @@ test("helixTab finds the tab of the space's labelled terminal, and whether hx st
   // The pane's hx and the tab's are told apart by their labels.
   assert.equal(helixOf(terms, "s3", null).address, "t4");
   assert.equal(helixOf(terms, "s3", null, TAB).address, "t3");
+});
+
+test("of several helix tabs or panes of a space, the newest running hx counts", () => {
+  const terms = [
+    term("t1", { [TAB.label]: "s3", "herdr.tab": "a" }, "hx", "live", 10),
+    term("t2", { [TAB.label]: "s3", "herdr.tab": "b" }, "hx", "live", 30),
+    term("t3", { [TAB.label]: "s3", "herdr.tab": "c" }, "fish", "live", 40),
+    term("t4", { [LABEL]: "s3" }, "hx", "live", 10),
+    term("t5", { [LABEL]: "s3" }, "hx", "live", 20),
+  ];
+  assert.equal(helixTab(terms, [], "s3", null).tab, "b");
+  assert.equal(helixOf(terms, "s3", null).address, "t5");
+  // Without a running hx, the newest tab is found all the same, to be replaced.
+  assert.deepEqual(helixTab(terms.slice(2), [], "s3", null), { address: "t3", tab: "c", folder: null, running: false });
 });

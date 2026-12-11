@@ -63,10 +63,34 @@ function target() {
   return { address: f?.terminal ?? null, machine: repo.machine, folder: repo.folder, bases, space: space.id, repo: true };
 }
 
+const queues = new Map();
+
+/** Runs `job` after the jobs queued under `key` before it, so a second click waits until the hx
+ *  the first one starts runs, and reuses it. */
+function queued(key, job) {
+  const next = (queues.get(key) ?? Promise.resolve()).catch(() => null).then(job);
+  queues.set(key, next);
+  return next;
+}
+
+/** Waits up to three seconds for `find()` to return something: a new terminal shows up once the
+ *  core has answered and hx labelled it and took the foreground. Null when it did not. */
+async function waitFor(find) {
+  for (let i = 0; i < 15; i++) {
+    const found = find();
+    if (found) return found;
+    await exec("sleep", ["0.2"]).catch(() => null);
+  }
+  return null;
+}
+
 /** Opens `file` (absolute, on `machine`, null for this one) in the helix tab of the space
  *  `spaceId` and shows it. Without one it opens a tab running hx, started in `folder`; a tab whose
  *  hx has exited is closed and replaced. */
-async function openInHelixTab(spaceId, machine, folder, file) {
+const openInHelixTab = (spaceId, machine, folder, file) =>
+  queued(`tab\n${spaceId}`, () => openInHelixTabNow(spaceId, machine, folder, file));
+
+async function openInHelixTabNow(spaceId, machine, folder, file) {
   const on = machine ?? null;
   const r = await exec("sh", handoffArgs(spaceId, file, TAB), { on });
   if (r.code !== 0) throw new Error(r.stderr.trim() || "Cannot write the helix handoff file");
@@ -80,12 +104,16 @@ async function openInHelixTab(spaceId, machine, folder, file) {
   }
   if (tab) run("tab.close", { id: tab.tab });
   run("tab.new", tabNewArgs(spaceId, folder, file));
+  await waitFor(() => helixTab(terminals(), panes(), spaceId, on)?.running);
 }
 
 /** Opens `file` (absolute, on `machine`, null for this one) in the helix pane of the space
  *  `spaceId` and focuses it. Without a running hx it splits one off the space's agent, started in
  *  `folder`. */
-async function openInHelixPane(spaceId, machine, folder, file) {
+const openInHelixPane = (spaceId, machine, folder, file) =>
+  queued(`pane\n${spaceId}`, () => openInHelixPaneNow(spaceId, machine, folder, file));
+
+async function openInHelixPaneNow(spaceId, machine, folder, file) {
   const on = machine ?? null;
   const r = await exec("sh", handoffArgs(spaceId, file), { on });
   if (r.code !== 0) throw new Error(r.stderr.trim() || "Cannot write the helix handoff file");
@@ -100,16 +128,8 @@ async function openInHelixPane(spaceId, machine, folder, file) {
   const anchor = anchorPane(space, agents(), panes());
   if (!anchor) throw new Error("The session has no pane to open helix beside");
   run("pane.split", { direction: "right", pane: anchor.pane, argv: startArgv(spaceId, folder, file) });
-  // The new terminal shows up once the core has answered and hx labelled it; wait up to three
-  // seconds for it.
-  for (let i = 0; i < 15; i++) {
-    const started = helixOf(terminals(), spaceId, on);
-    if (started) {
-      run("pane.focus", { terminal: started.address });
-      return;
-    }
-    await exec("sleep", ["0.2"]).catch(() => null);
-  }
+  const started = await waitFor(() => helixOf(terminals(), spaceId, on));
+  if (started) run("pane.focus", { terminal: started.address });
 }
 
 let mac = null;
