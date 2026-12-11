@@ -1,9 +1,10 @@
 // The session bar over the sheet (`{ part: "tabs" }`): the shown session's tabs, drawn as an
 // editor draws its tabs, side by side with a separator after each. The first stands for the
-// session's agent tab, marked with the agent's icon. After it, while the session's helix tab's
-// terminal is live, a horizontally scrolling row holds one tab per buffer that hx has open, with
-// the file type's icon, the file name and the path relative to the repository as tooltip. The
-// shown tab takes the sheet's colour and an accent line on top: the agent's while any tab but the helix tab shows, the tab
+// session's agent tab, named by the agent's model (the `claude.model` label) and marked with the
+// agent's icon. After it, while the session's helix tab's terminal is live, a horizontally
+// scrolling row holds one tab per buffer that hx has open, with the file type's icon, the file
+// name and the path relative to the repository as tooltip. The shown tab takes the sheet's
+// colour and an accent line on top: the agent's while any tab but the helix tab shows, the tab
 // of hx's focused buffer while the helix tab shows.
 //
 // A click on the agent's tab shows the agent tab, a click on a file's tab shows the helix tab and
@@ -15,7 +16,7 @@ import { div, svg, image } from "gpui-kit";
 import { h_flex, ScrollHandle } from "gpui-base";
 import { agents, exec, panes, readTextFile, run, settings, spaces, terminals, theme, watchFolder, window, layout } from "herdr";
 import { CLOSE_KEYS, OPEN_KEYS, TAB, buffersPath, closeArgs, handoffArgs, helixTab, sendKeyArgs } from "./helix.js";
-import { activeSegment, agentTabOf, fileIcon, parseBuffers, pillsOf } from "./bar.js";
+import { activeSegment, agentName, agentTabOf, fileIcon, parseBuffers, pillsOf } from "./bar.js";
 import { findNode } from "./sidebar.js";
 
 const HEIGHT = 34;
@@ -125,12 +126,14 @@ export default class SessionBar {
 
     const agentPane = panes().find((p) => p.tab === agentTab && p.program?.agent);
     const program = agentPane?.program;
+    const labels = terminals().find((x) => x.address === agentPane?.terminal)?.labels;
+    const name = agentName(labels, program);
     const agentOn = active === "agent";
     const agentEl = tab("agent", agentOn).pl(12).pr(14)
-      .accessibility_label("Show the agent")
+      .tooltip(program?.name ?? "Agent").accessibility_label(`Show the agent (${name})`)
       .on_mouse_down("left", stop).on_click(() => showTab(agentTab))
       .when(Boolean(program?.icon), (el) => el.child(program.tint ? icon(program.icon, agentOn) : image(program.icon).size(14).flex_none()))
-      .child("Agent")
+      .child(div().max_w(180).truncate().child(name))
       .when(agentTabInfo?.status === "working", (el) => el.child(svg("mods/workspace-chrome/spinner.svg").size(12).text_color(t.working).spin(900)))
       .when(agentTabInfo?.status === "blocked" || agentTabInfo?.status === "done", (el) => el.child(div().size(6).rounded(3).bg(t[agentTabInfo.status])));
 

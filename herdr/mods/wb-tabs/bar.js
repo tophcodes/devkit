@@ -71,3 +71,14 @@ export function fileIcon(name) {
   return key ? `icons/${key}.svg` : "mods/files/file.svg";
 }
 
+/** The agent tab's name: the display name in the agent terminal's `claude.model` label (JSON
+ *  the claude statusline sets), else the program's name, else "Agent". */
+export function agentName(labels, program) {
+  try {
+    const model = JSON.parse(labels?.["claude.model"] ?? "null");
+    if (typeof model?.display_name === "string" && model.display_name) return model.display_name;
+  } catch {
+    // A malformed label falls back to the program.
+  }
+  return program?.name || "Agent";
+}

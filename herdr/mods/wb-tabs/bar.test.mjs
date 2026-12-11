@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { activeSegment, agentTabOf, fileIcon, parseBuffers, pillsOf, relativeTo } from "./bar.js";
+import { activeSegment, agentName, agentTabOf, fileIcon, parseBuffers, pillsOf, relativeTo } from "./bar.js";
 
 test("a buffers file reads as the current path and the buffers in order", () => {
   const text = JSON.stringify({ current: "/r/b.md", buffers: ["/r/a.rs", "/r/b.md"] });
@@ -50,4 +50,11 @@ test("a file tab's icon follows the file type, else the generic file icon", () =
   assert.equal(fileIcon("Dockerfile"), "icons/docker.svg");
   assert.equal(fileIcon("README.md"), "mods/files/file.svg");
   assert.equal(fileIcon("justfile"), "mods/files/file.svg");
+});
+
+test("the agent tab shows the model's display name, else the program's name", () => {
+  const labels = { "claude.model": JSON.stringify({ display_name: "Opus 5.5", id: "claude-opus-5-5" }) };
+  assert.equal(agentName(labels, { name: "Claude Code" }), "Opus 5.5");
+  assert.equal(agentName({ "claude.model": "{" }, { name: "Claude Code" }), "Claude Code");
+  assert.equal(agentName({}, null), "Agent");
 });
