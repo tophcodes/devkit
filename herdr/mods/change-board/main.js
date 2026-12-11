@@ -1,7 +1,9 @@
-// The change board of the shown space: its repository's OpenSpec changes as cards in the
-// columns idea, proposed, in progress and archived, side by side, with the agents working on
-// each. Each column scrolls on its own.
-// The data comes from the OpenSpec CLI on the space's machine (board.js); a local
+// The change board of a project, else of the shown space: its repository's OpenSpec changes as
+// cards in the columns idea, proposed, in progress and archived, side by side, with the agents
+// working on each. Each column scrolls on its own. Shared `change-board.project`,
+// `{ on, folder }`, names the project's machine and folder; while it is null the board follows
+// the shown space.
+// The data comes from the OpenSpec CLI on that machine (board.js); a local
 // repository refreshes when anything under `openspec/` changes, a remote one polls.
 // A click on an agent focuses it; a click elsewhere on a card selects the change: shared
 // `change-board.selected` holds `{ on, root, change, archived }`, which the `change-issue`
@@ -13,6 +15,7 @@ import { agents, exec, home, panes, run, setShared, shared, spaces, terminals, t
 import { COLUMNS, board, command, labelledAgents, parse, spaceFolder } from "./board.js";
 
 const SELECTED = "change-board.selected";
+const PROJECT = "change-board.project";
 
 // A remote space polls this often while the window is visible.
 const POLL_MS = 20000;
@@ -36,8 +39,13 @@ export default class ChangeBoard extends View {
     });
   }
 
-  /** The machine and folder the board serves: the shown space's. */
+  /** The machine and folder the board serves: the project's, else the shown space's. */
   current() {
+    const project = shared(PROJECT);
+    if (project && typeof project === "object") {
+      const on = project.on ?? null, folder = project.folder || null;
+      return { key: `${on ?? ""}\n${folder ?? ""}`, space: null, on, folder };
+    }
     const space = spaces().find((s) => s.active);
     if (!space) return null;
     const folder = spaceFolder(space, panes());

@@ -48,6 +48,12 @@ const PANELS = [
 // The pinned Board tab: its width with its label, in px, and the stack it switches.
 const BOARD_WIDTH = 82;
 const showView = child => run("layout.select", { stack: "view", child });
+// The project whose board the sidebar opened; the Board tab shows the space's own board again.
+const PROJECT_BOARD = "change-board.project";
+const showSpaceBoard = () => {
+  if (shared(PROJECT_BOARD)) setShared(PROJECT_BOARD, null);
+  showView("board-view");
+};
 
 function shownPanel(panel, body) {
   return panel && !panel.hidden ? body?.active ?? null : null;
@@ -96,12 +102,14 @@ export default class Tabs extends View {
   }
 
   // The view stack shows the board until a tab is chosen in the same space, or the shown space
-  // turns out to have no `openspec/`. A switch to another space keeps the board.
+  // turns out to have no `openspec/` while the board follows it (no project board, shared
+  // `change-board.project`). A switch to another space keeps the board.
   syncView(space, selected, boardShown, spec) {
     const tabChanged = space?.id === this.viewSpace && selected !== this.viewTab;
     this.viewSpace = space?.id;
     this.viewTab = selected;
-    if (boardShown && (tabChanged || spec === false || !space)) showView("tabs-view");
+    const ownBoard = !shared(PROJECT_BOARD);
+    if (boardShown && (tabChanged || (ownBoard && spec === false) || !space)) showView("tabs-view");
   }
 
   // The scroll position only settles after layout: look once things have moved.
@@ -362,7 +370,7 @@ export default class Tabs extends View {
         .when(boardShown, el => el.bg(t.background).font_medium())
         .when(!boardShown, el => el.hover(s => s.bg(t.hover)))
         .text_color(ink).accessibility_label("Board")
-        .on_mouse_down("left", stop).on_click(() => showView("board-view"))
+        .on_mouse_down("left", stop).on_click(showSpaceBoard)
         .child(div().flex_none().opacity(boardShown ? 1 : 0.6).child(svg("mods/wb-tabs/board.svg").size(14).text_color(ink)))
         .child("Board");
       return h_flex().id("tab-slot-board").relative().h(TAB_HEIGHT).items_start().flex_none()
