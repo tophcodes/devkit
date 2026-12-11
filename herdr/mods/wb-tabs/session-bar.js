@@ -11,8 +11,8 @@
 // while the window is visible: every second, and on a change to its folder on this computer.
 import { div, svg, image } from "gpui-kit";
 import { h_flex, ScrollHandle } from "gpui-base";
-import { agents, exec, panes, run, settings, spaces, terminals, theme, watchFolder, window, layout } from "herdr";
-import { TAB, buffersPath, closeArgs, closeKeysArgs, handoffArgs, helixTab, openKeysArgs } from "./helix.js";
+import { agents, exec, panes, readTextFile, run, settings, spaces, terminals, theme, watchFolder, window, layout } from "herdr";
+import { CLOSE_KEYS, OPEN_KEYS, TAB, buffersPath, closeArgs, handoffArgs, helixTab, sendKeyArgs } from "./helix.js";
 import { activeSegment, agentTabOf, parseBuffers, pillsOf } from "./bar.js";
 import { findNode } from "./sidebar.js";
 
@@ -45,9 +45,8 @@ export default class SessionBar {
   read(cx) {
     const source = this.source;
     cx.spawn(async (cx) => {
-      const r = await exec("cat", [source.path], { on: source.on }).catch(() => null);
+      const text = await readTextFile(source.path, { on: source.on }).catch(() => null);
       if (this.source !== source) return;
-      const text = r?.code === 0 ? r.stdout : null;
       if (text === this.text) return;
       this.text = text;
       cx.notify();
@@ -71,13 +70,14 @@ export default class SessionBar {
     });
   }
 
-  // Runs `sh args` on the space's machine (a write to the hx's handoff), then presses `keys` there.
-  async press(space, args, keys, cx) {
-    const on = space.machine ?? null;
-    const r = await exec("sh", args, { on }).catch(() => null);
-    if (r?.code === 0) await exec("hc", keys, { on }).catch(() => null);
-    // Read at once instead of on the next tick, so the bar follows the click.
-    cx.timer.after(150, (cx) => { if (this.source) this.read(cx); });
+  // Runs `sh args` on the space's machine (a write to the hx's handoff), then presses `keys` in
+  // the hx at `address`.
+  async press(space, args, address, keys, cx) {
+    const r = await exec("sh", args, { on: space.machine ?? null }).catch(() => null);
+    if (r?.code !== 0) return;
+    for (const a of sendKeyArgs(address, keys)) run("terminal.send_key", a);
+    // Without a folder watch (another machine), read soon instead of on the next tick.
+    if (!this.watching) cx.timer.after(100, (cx) => { if (this.source) this.read(cx); });
   }
 
   render(cx) {
@@ -149,7 +149,7 @@ export default class SessionBar {
         .on_click((_e, cx) => {
           showTab(helix.tab);
           run("pane.focus", { terminal: helix.address });
-          cx.spawn(async (cx) => this.press(space, handoffArgs(space.id, p.path, TAB), openKeysArgs(helix.address), cx));
+          cx.spawn(async (cx) => this.press(space, handoffArgs(space.id, p.path, TAB), helix.address, OPEN_KEYS, cx));
         })
         .child(div().max_w(180).truncate().child(p.name))
         .when(hovered, (el) => el.child(div().id(`close-${i}`).size(14).flex_none().flex().items_center().justify_center()
@@ -158,7 +158,7 @@ export default class SessionBar {
           .on_mouse_down("left", stop)
           .on_click((_e, cx) => {
             cx.stop_propagation();
-            cx.spawn(async (cx) => this.press(space, closeArgs(space.id, p.path), closeKeysArgs(helix.address), cx));
+            cx.spawn(async (cx) => this.press(space, closeArgs(space.id, p.path), helix.address, CLOSE_KEYS, cx));
           })
           .child(svg("mods/pane/close.svg").size(10))));
     };

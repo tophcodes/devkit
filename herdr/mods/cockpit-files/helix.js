@@ -5,9 +5,11 @@
 // the session's agent (PANE). Each starts with HERDR_OPEN naming its handoff file on the session's
 // machine; the helix of the devkit overlay (packages/helix) binds alt-f12 to `:open` on that
 // file's content in such an hx, because herdr-core cannot type ":". Opening another file writes
-// its path to the handoff file and presses esc, then alt-f12. The path reaches `:open` as one
+// its path to the handoff file and presses escape, then alt-f12. The path reaches `:open` as one
 // argument, so spaces need no quoting. Closing one writes its path to `<handoff>.close` and
-// presses esc, then alt-f8. Such an hx also keeps its open buffers in `<handoff>.buffers`.
+// presses escape, then alt-f8. The keys go through the app (`terminal.send_key`), which needs no
+// process on the terminal's machine. Such an hx also keeps its open buffers in
+// `<handoff>.buffers`, and writes that file as soon as it shows its first file.
 // The hx terminal carries the label `<place label>=<space id on its machine>`, which the start
 // command sets on itself.
 
@@ -24,11 +26,12 @@ export const TAB = { label: "wb.helix-tab", handoff: (spaceId) => `/tmp/herdr-wb
 /** The name of a session's helix tab. */
 export const TAB_NAME = "helix";
 
-/** The keys that make a running hx open the path in its handoff file. */
-export const OPEN_KEYS = ["esc", "alt+f12"];
+/** The keys (keys.json syntax) that make a running hx open the path in its handoff file. */
+export const OPEN_KEYS = ["escape", "alt-f12"];
 
-/** The keys that make a running hx close the buffer of the path in `<handoff>.close`. */
-export const CLOSE_KEYS = ["esc", "alt+f8"];
+/** The keys (keys.json syntax) that make a running hx close the buffer of the path in
+ *  `<handoff>.close`. */
+export const CLOSE_KEYS = ["escape", "alt-f8"];
 
 /** An id without its machine prefix ("fram/s3" -> "s3"): what labels and `hc` on that machine use. */
 export const localId = (id) => String(id ?? "").split("/").pop();
@@ -77,11 +80,9 @@ export function closeArgs(spaceId, file, place = TAB) {
   return ["-c", WRITE, "handoff", `${handoffPath(spaceId, place)}.close`, file];
 }
 
-/** The `hc` arguments that make the hx at `address` open its handoff file, run on its machine. */
-export const openKeysArgs = (address) => ["keys", localId(address), ...OPEN_KEYS];
-
-/** The `hc` arguments that make the hx at `address` close the buffer named in `<handoff>.close`. */
-export const closeKeysArgs = (address) => ["keys", localId(address), ...CLOSE_KEYS];
+/** The `terminal.send_key` arguments that press `keys` in the terminal at `address`, in order:
+ *  `for (const a of sendKeyArgs(address, OPEN_KEYS)) run("terminal.send_key", a)`. */
+export const sendKeyArgs = (address, keys) => keys.map((key) => ({ keys: key, terminal: address }));
 
 const HX = /(^|\/)\.?hx(-wrapped)?$/;
 

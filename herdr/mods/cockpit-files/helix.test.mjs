@@ -5,8 +5,8 @@ import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync 
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
-  CLOSE_KEYS, LABEL, OPEN_KEYS, TAB, anchorPane, buffersPath, closeArgs, closeKeysArgs, diffPath, handoffArgs, handoffPath,
-  helixOf, helixTab, localId, machineOfAddress, openKeysArgs, startArgv, tabNewArgs, writeDiffCommand,
+  CLOSE_KEYS, LABEL, OPEN_KEYS, TAB, anchorPane, buffersPath, closeArgs, diffPath, handoffArgs, handoffPath,
+  helixOf, helixTab, localId, machineOfAddress, sendKeyArgs, startArgv, tabNewArgs, writeDiffCommand,
 } from "./helix.js";
 import { command } from "./patch.js";
 
@@ -22,9 +22,12 @@ test("the handoff file is per space and safe as a file name", () => {
   assert.equal(handoffPath("a b.c"), "/tmp/herdr-wb-helix-a_b_c");
 });
 
-test("a running hx opens its handoff file on esc, alt-f12, pressed through hc on its machine", () => {
-  assert.deepEqual(OPEN_KEYS, ["esc", "alt+f12"]);
-  assert.deepEqual(openKeysArgs("fram/t7"), ["keys", "t7", "esc", "alt+f12"]);
+test("a running hx opens its handoff file on escape, alt-f12, one terminal.send_key each", () => {
+  assert.deepEqual(OPEN_KEYS, ["escape", "alt-f12"]);
+  assert.deepEqual(sendKeyArgs("fram/t7", OPEN_KEYS), [
+    { keys: "escape", terminal: "fram/t7" },
+    { keys: "alt-f12", terminal: "fram/t7" },
+  ]);
 });
 
 // Runs `argv` with stand-ins for hc and hx on PATH; returns what each was called with.
@@ -141,9 +144,8 @@ test("the helix tab has its own handoff folder, buffers file and label", () => {
   assert.deepEqual(args.argv.slice(-3), ["wb.helix-tab=s3", "/r", "/r/a.md"]);
 });
 
-test("a running hx closes the buffer named in its close file on esc, alt-f8", () => {
-  assert.deepEqual(CLOSE_KEYS, ["esc", "alt+f8"]);
-  assert.deepEqual(closeKeysArgs("fram/t7"), ["keys", "t7", "esc", "alt+f8"]);
+test("a running hx closes the buffer named in its close file on escape, alt-f8", () => {
+  assert.deepEqual(CLOSE_KEYS, ["escape", "alt-f8"]);
   const dir = mkdtempSync(join(tmpdir(), "wb-helix-"));
   try {
     // The handoff folder does not exist yet: the write makes it.
