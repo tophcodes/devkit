@@ -36,6 +36,8 @@
     "file-finder"
     "agent-chat"
     "wb-side"
+    "wb-tabs"
+    "change-issue"
   ];
 in {
   options.devkit.herdr.checkout = lib.mkOption {

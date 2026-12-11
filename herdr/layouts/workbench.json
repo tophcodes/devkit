@@ -300,7 +300,7 @@
           },
           "window_drag": true,
           "content": {
-            "mod": "sheet-tabs"
+            "mod": "wb-tabs"
           }
         },
         {
@@ -391,6 +391,16 @@
                           "type": "block",
                           "content": {
                             "mod": "changes",
+                            "props": {
+                              "bare": true
+                            }
+                          }
+                        },
+                        {
+                          "id": "board",
+                          "type": "block",
+                          "content": {
+                            "mod": "change-board",
                             "props": {
                               "bare": true
                             }

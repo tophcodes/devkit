@@ -25,6 +25,15 @@ runs along the bottom. This folder mirrors the herdr-app home
 - `mods/workbench-pane`: the header of each pane in the cockpit, with the
   program, its folder and the agent's state, and buttons that split, zoom and
   close the pane.
+- `mods/wb-tabs`: the tab row, a copy of herdr-app's `sheet-tabs` with a
+  third panel button, Board, beside Files and Changes. Board shows
+  `mods/change-board` in the right panel: the shown space's OpenSpec changes
+  in the sections idea, proposed, in progress and archived. A click on a
+  section's header folds it, and the shared state `change-board.folded` keeps
+  the folds. A click on a card opens `mods/change-issue`, a dialog that lays
+  the change out like a GitHub issue: the proposal, the tasks as a checklist,
+  the design and spec deltas, the agents labelled with the change and its
+  artifacts.
 - `mods/remote-links`: the layout's file viewer and link handler. A Ctrl-click
   on a file in any terminal, on this machine or another one, opens an image, a
   Markdown file or a text file in a dialog: the Markdown file with its relative
