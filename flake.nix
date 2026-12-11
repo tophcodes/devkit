@@ -79,6 +79,7 @@
           herdr-claim = pkgs.callPackage ./packages/herdr-claim/package.nix {};
           system-diff = pkgs.callPackage ./packages/system-diff/package.nix {};
           pt = pkgs.callPackage ./packages/pt/package.nix {};
+          wl-clipboard-session = pkgs.callPackage ./packages/wl-clipboard-session/package.nix {};
           openspec-skills = pkgs.callPackage ./packages/openspec-skills/package.nix {};
           # The CLI the openspec skills call, at the version they were generated from.
           inherit (pkgs) openspec;
@@ -102,6 +103,12 @@
         # Runs pt against a stand-in for hc, with the popup side in a pseudo-terminal.
         checks.pt = pkgs.runCommand "pt" {nativeBuildInputs = [pkgs.bash pkgs.coreutils pkgs.procps pkgs.jq pkgs.util-linux];} ''
           bash ${./packages/pt/pt.test.sh} ${./packages/pt/pt.sh}
+          touch $out
+        '';
+
+        # Runs wl-clipboard-session.sh against a stand-in tool and socat sockets.
+        checks.wl-clipboard-session = pkgs.runCommand "wl-clipboard-session" {nativeBuildInputs = [pkgs.bash pkgs.coreutils pkgs.socat];} ''
+          bash ${./packages/wl-clipboard-session/wl-clipboard-session.test.sh} ${./packages/wl-clipboard-session/wl-clipboard-session.sh}
           touch $out
         '';
 

@@ -50,7 +50,14 @@ in {
 
   config = {
     # The file viewer (mods/remote-links) reads raster image sizes with `file`.
-    home.packages = [pkgs.file];
+    home.packages =
+      [pkgs.file]
+      # herdr-core starts from boot, before the compositor exports its
+      # environment, so its terminals lack WAYLAND_DISPLAY. These wl-copy and
+      # wl-paste find the compositor's socket per call, for Claude Code's
+      # image paste among others, and win over a plain wl-clipboard.
+      ++ lib.optional pkgs.stdenv.hostPlatform.isLinux
+      (lib.hiPrio (pkgs.callPackage ../packages/wl-clipboard-session/package.nix {}));
 
     home.file = lib.listToAttrs (map (path: {
         name = "${home}/${path}";
