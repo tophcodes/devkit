@@ -608,8 +608,30 @@ export class SpaceList {
             .child(emoji ? div().text_size(13).child(emoji) : div().size(9).rounded(3).bg(fill))))
           .child(div().flex_initial().min_w(SIDE_MIN).truncate().text_color(on ? t.foreground : t.muted).child(emoji && !tree ? w.name.slice(emoji.length).trimStart() : w.name))
           .child(g ? this.gitTail(g, tree, w.name, t) : div().flex_1())
+          .when(cardsFolded(w.id), (el) => el.child(this.summary(w, t)))
           .child(this.fold(w, t)),
       );
+  }
+
+  // A folded space's agents in one line: how many are in each state, most urgent first and in
+  // the state's colour ("1 needs you · 2 working"), or "3 idle" when none is busy. Empty when
+  // the space runs no agent.
+  summary(w, t) {
+    const tabs = new Set((w.tabs ?? []).map((c) => c.id));
+    const counts = new Map();
+    for (const a of agents()) {
+      if (a.space !== w.id && !tabs.has(a.tab)) continue;
+      const status = a.status === "done" ? "idle" : a.status;
+      counts.set(status, (counts.get(status) ?? 0) + 1);
+    }
+    const words = { blocked: "needs you", working: "working", idle: "idle" };
+    const busy = ["blocked", "working"].filter((s) => counts.get(s));
+    const shown = busy.length ? busy : counts.get("idle") ? ["idle"] : [];
+    return h_flex().flex_none().gap(5).items_center().text_size(11)
+      .children(shown.flatMap((s, i) => [
+        ...(i ? [div().text_color(t.dim).child("·")] : []),
+        div().text_color(t[s] ?? t.dim).child(`${counts.get(s)} ${words[s]}`),
+      ]));
   }
 
   // The chevron that folds a space's tab cards. Its press stays out of the row's drag.
