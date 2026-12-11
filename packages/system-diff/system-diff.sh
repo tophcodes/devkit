@@ -62,7 +62,7 @@ show_diff() {
 }
 
 echo "Packages:"
-dix "$old" "$new"
+dix diff "$old" "$new"
 
 old_system=$(system_of "$old")
 new_system=$(system_of "$new")
