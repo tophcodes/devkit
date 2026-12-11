@@ -99,6 +99,12 @@
           touch $out
         '';
 
+        # Runs pt against a stand-in for hc, with the popup side in a pseudo-terminal.
+        checks.pt = pkgs.runCommand "pt" {nativeBuildInputs = [pkgs.bash pkgs.coreutils pkgs.procps pkgs.jq pkgs.util-linux];} ''
+          bash ${./packages/pt/pt.test.sh} ${./packages/pt/pt.sh}
+          touch $out
+        '';
+
         # Evaluates modules.nixos.herdr on a container and checks the files and
         # variables it renders for muster.
         checks.herdr-machine = let
