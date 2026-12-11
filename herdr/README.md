@@ -28,17 +28,20 @@ runs along the bottom. This folder mirrors the herdr-app home
   repository on the same machine; a jj workspace counts as its main
   repository. The lower list holds the projects the person registered: name,
   colour, icon (one of herdr-app's shipped program icons), machine, GitHub
-  link and the number of sessions in it. The list lives in
-  `~/.config/herdr-workbench/projects.json` on one machine, the list's home,
-  so every herdr-app window with the same home shows the same list. The
-  Projects heading's right-click menu picks the home (this computer by
-  default). The file names machines as the home sees them, and each window
-  translates them to its own names. A window reads the file when it starts,
-  every 20 seconds while visible and, with the home on this computer, when the
-  file changes. A change re-reads the file, applies itself to what the file
-  holds and writes the result only if no other window wrote in between. A home
-  without the file gets the window's own list. The window keeps its
-  translated copy in the shared state `wb.projects`. A bar in the project's colour marks those the active session works in,
+  link and the number of sessions in it. Each machine lists the projects on
+  it in its own `~/.config/herdr-workbench/projects.json`. A window reads that
+  file on this computer and on every connected machine when it starts, every
+  20 seconds while visible and when this computer's file changes, and shows
+  all of them as one list, sorted by each project's `order` number, then
+  machine, then name, so every window shows the same order. A machine that
+  can't be read keeps its last known projects in the list, dimmed. Adding,
+  editing or removing a project writes the file on its machine; moving it to
+  another machine adds it there and removes it from the old file; a drag
+  writes only the moved project's new `order`. A write re-reads the file,
+  applies the change to what the file holds and writes the result only if no
+  other window wrote in between. The window keeps the combined list in the
+  shared state `wb.projects`. A bar in the project's colour marks those the
+  active session works in,
   and a drag moves a project in the list. "+" and a project's menu open a
   dialog to add or edit one; its Folder field completes subfolders on the
   chosen machine. "Start new session" in a project's menu runs

@@ -3,7 +3,6 @@ import { h_flex, v_flex, ScrollHandle } from "gpui-base";
 import { closeOverlay, exec, keys, machines, openOverlay, panes, props, run, setShared, shared, spaces, window } from "herdr";
 import { coreMachines, DEFAULT_COLOR, PALETTE, markFill, place } from "./spaces.js";
 import { openProjectDialog, removeProject, startSession } from "./projectlist.js";
-import { projectsHome, setProjectsHome } from "./projectstore.js";
 
 export function formatShortcut(keys, mac) {
   const labels = mac
@@ -144,17 +143,6 @@ export class SidebarMenu {
     ];
   }
 
-  // The Projects heading's menu: the machine whose project file this window shows and edits.
-  projectsHomeItems() {
-    const current = projectsHome();
-    const names = new Set([...machines(), ...(this.coreMachines ?? [])].map(m => m.name).filter(Boolean));
-    if (current) names.add(current);
-    return [null, ...[...names].sort()].map(name => ({
-      label: `Projects stored on ${name ?? "this computer"}`, icon: name ? "server" : "monitor", checked: name === current,
-      action: () => { closeOverlay(props().overlay); if (name !== current) setProjectsHome(name); },
-    }));
-  }
-
   chooseColor(token) {
     const id = this.options.space;
     if (spaces().some(s => s.id === id)) setShared("space.colors", { ...(shared("space.colors") ?? {}), [id]: token });
@@ -162,8 +150,7 @@ export class SidebarMenu {
   }
 
   render(t) {
-    const menu = this.options.menu === "space" ? this.spaceItems() : this.options.menu === "project" ? this.projectItems()
-      : this.options.menu === "projects-home" ? this.projectsHomeItems() : this.machines();
+    const menu = this.options.menu === "space" ? this.spaceItems() : this.options.menu === "project" ? this.projectItems() : this.machines();
     const selected = shared("space.colors")?.[this.options.space] ?? DEFAULT_COLOR;
     return v_flex().id("sheet-side-menu").track_focus(this.focus).w_full().min_h(0).p(5).bg(t.popover).text_size(12.8)
       .when(Boolean(this.scroll) && menu.length > 9, el => el.h(300).overflow_y_scrollbar().mode("hover").track_scroll(this.scroll))

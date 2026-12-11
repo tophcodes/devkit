@@ -237,8 +237,8 @@ export function moveItem(list, from, to) {
   return out;
 }
 
-/** Reads and writes the shared project list, `~/.config/herdr-workbench/projects.json`, run as
- *  `sh -c STORE_SCRIPT sh <args>` on the machine that holds it (the projects' home).
+/** Reads and writes a machine's project file, `~/.config/herdr-workbench/projects.json`, which
+ *  lists the projects on that machine. Run as `sh -c STORE_SCRIPT sh <args>` on the machine.
  *  `read` prints "present" and the file, or "absent". `write <absent|present> <expected> <text>`
  *  writes `text` through a temporary file and a rename, only while the file is still absent or
  *  still holds `expected`; it exits 3 when it does not and 1 when it cannot write. Two writers
@@ -260,7 +260,7 @@ esac`;
 
 /** STORE_SCRIPT's `read` output: `{ found: false }` without a file, else `{ found: true, text,
  *  projects }`, where `projects` is null when the text is no `{ "projects": [...] }`. Entries
- *  without a string id are left out; a missing machine is the home (null). */
+ *  without a string id are left out. */
 export function parseStore(stdout) {
   const out = String(stdout ?? "");
   const cut = out.indexOf("\n");
@@ -269,51 +269,90 @@ export function parseStore(stdout) {
   let data;
   try { data = JSON.parse(text); } catch { return { found: true, text, projects: null }; }
   if (!Array.isArray(data?.projects)) return { found: true, text, projects: null };
-  const projects = data.projects.filter((p) => p && typeof p.id === "string").map((p) => ({ ...p, machine: p.machine ?? null }));
-  return { found: true, text, projects };
+  return { found: true, text, projects: data.projects.filter((p) => p && typeof p.id === "string") };
 }
 
-/** The store file's text for a list of projects. */
+/** A project file's text for a list of its entries. */
 export const storeText = (projects) => `${JSON.stringify({ projects }, null, 2)}\n`;
 
-/** The name the projects' home gives this computer: the machine of that name in the home's
- *  `hc machine ls --json` output, else the only one whose host is this computer, else this
- *  computer's host name. `hostname` is `uname -n`'s answer; only its first label counts. */
-export function selfName(machinesJson, hostname) {
-  const host = String(hostname ?? "").trim().split(".")[0].toLowerCase();
-  let list = [];
-  try { list = JSON.parse(machinesJson).machines ?? []; } catch {}
-  if (!Array.isArray(list)) list = [];
-  const named = list.find((m) => String(m?.name ?? "").toLowerCase() === host);
-  if (named) return named.name;
-  const hosted = list.filter((m) => String(m?.host ?? "").split(".")[0].toLowerCase() === host);
-  return hosted.length === 1 ? hosted[0].name : host;
-}
+/** A project as its machine's file holds it: `{ id, name, folder, color, icon, order }`, the
+ *  machine being the file's. */
+export const fileEntry = ({ id, name, folder, color, icon, order }) => ({ id, name, folder, color, icon, order });
 
-/** The store's projects as this window names their machines. The store names them as the home
- *  sees them (null: the home itself); `home` is the home's name here (null: this computer),
- *  `self` this computer's name at the home (null when the home is this computer). */
-export const toWindow = (list, home, self) => list.map((p) => ({
-  ...p, machine: p.machine === null ? home ?? null : self && p.machine === self ? null : p.machine,
-}));
-
-/** The window's projects as the store names their machines: toWindow's reverse. */
-export const toFile = (list, home, self) => list.map((p) => ({
-  ...p, machine: p.machine === null ? self ?? null : home && p.machine === home ? null : p.machine,
-}));
-
-/** A list with one change applied, by project id: `{ put: project }` replaces the project with
- *  that id or appends it, `{ remove: id }` drops it, `{ move: id, to: id }` moves it to the
- *  other's place. A change naming a project the list lacks leaves it as it is, as does null. */
+/** A file's entries with one change applied, by project id: `{ put: entry }` replaces the entry
+ *  with that id or appends it, `{ remove: id }` drops it. A removal of an id the list lacks
+ *  leaves it as it is, as does null. */
 export function applyChange(list, change) {
   if (change?.put) {
     const at = list.findIndex((p) => p.id === change.put.id);
     return at < 0 ? [...list, change.put] : list.map((p, i) => i === at ? change.put : p);
   }
   if (change?.remove !== undefined) return list.some((p) => p.id === change.remove) ? list.filter((p) => p.id !== change.remove) : list;
-  if (change?.move !== undefined) return moveItem(list, list.findIndex((p) => p.id === change.move), list.findIndex((p) => p.id === change.to));
   return list;
 }
+
+/** The entries of a file written before each machine kept its own: `{ local, away, changed }`.
+ *  Such a file lists projects of other machines with a `machine` field and may lack `order`.
+ *  `local`: the file's own projects, without `machine`, each with an order (its place in the
+ *  file when it had none). `away`: machine name -> the other machines' entries, as fileEntry
+ *  writes them, with orders the same way. `changed`: whether the file needs writing. */
+export function splitLegacy(entries) {
+  const local = [], away = {};
+  let changed = false;
+  entries.forEach((p, i) => {
+    const order = typeof p.order === "number" ? p.order : i + 1;
+    if (order !== p.order || "machine" in p) changed = true;
+    if (p.machine) (away[p.machine] ??= []).push(fileEntry({ ...p, order }));
+    else { const { machine: _m, ...rest } = p; local.push({ ...rest, order }); }
+  });
+  return { local, away, changed };
+}
+
+/** The projects of every machine as one list, sorted by sortProjects, so every window shows
+ *  the same order. `sources`: `{ machine, projects, stale }` per file
+ *  (machine null: this computer); a project gets its source's machine, and `stale: true` when
+ *  its source could not be read now. An id shows once, from the first source holding it.
+ *  `localName` as in sortProjects. */
+export function combine(sources, localName = "") {
+  const seen = new Set(), out = [];
+  for (const s of sources) {
+    for (const p of s.projects) {
+      if (seen.has(p.id)) continue;
+      seen.add(p.id);
+      const { stale: _s, ...rest } = p;
+      out.push(s.stale ? { ...rest, machine: s.machine ?? null, stale: true } : { ...rest, machine: s.machine ?? null });
+    }
+  }
+  return sortProjects(out, localName);
+}
+
+/** Projects in the combined order: by `order` (none: last), then machine name (null:
+ *  `localName`), then name, then id. */
+export function sortProjects(list, localName = "") {
+  const key = (p) => p.machine ?? localName;
+  const num = (p) => typeof p.order === "number" ? p.order : Infinity;
+  return [...list].sort((a, b) => num(a) - num(b) || key(a).localeCompare(key(b))
+    || String(a.name ?? "").localeCompare(String(b.name ?? "")) || a.id.localeCompare(b.id));
+}
+
+/** The order a project gets when a drag drops it (id `from`) on another (id `to`) in the
+ *  combined list: halfway between its new neighbours, one past the end, one before the start.
+ *  Null when either is missing. Halving runs out of precision after about 50 drags into the
+ *  same gap; renumbering every file is the upgrade then. */
+export function orderAt(list, from, to) {
+  const i = list.findIndex((p) => p.id === from), j = list.findIndex((p) => p.id === to);
+  if (i < 0 || j < 0 || i === j) return null;
+  const moved = moveItem(list, i, j);
+  const at = (k) => typeof moved[k]?.order === "number" ? moved[k].order : null;
+  const prev = at(j - 1), next = at(j + 1);
+  if (prev !== null && next !== null) return (prev + next) / 2;
+  if (prev !== null) return prev + 1;
+  if (next !== null) return next - 1;
+  return 1;
+}
+
+/** The order for a new project: one past the highest in the list. */
+export const nextOrder = (list) => Math.max(0, ...list.map((p) => typeof p.order === "number" ? p.order : 0)) + 1;
 
 /** A new session's placeholder bookmark: "s-" and the time in seconds, base 36 ("s-tbq0rk").
  *  The agent renames the bookmark later; the session folder keeps this name. */

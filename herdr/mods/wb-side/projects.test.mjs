@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { spawnSync } from "node:child_process";
 import {
-  FOLDERS_SCRIPT, ROOT_SCRIPT, STORE_SCRIPT, adoptedFolder, applyChange, parseStore, selfName, storeText, toFile, toWindow, basename, completeFolder, countTasks, defaultName, filterIcons, githubUrl, iconNames,
+  FOLDERS_SCRIPT, ROOT_SCRIPT, STORE_SCRIPT, adoptedFolder, applyChange, combine, fileEntry, nextOrder, orderAt, parseStore, splitLegacy, storeText, basename, completeFolder, countTasks, defaultName, filterIcons, githubUrl, iconNames,
   matchFolders, matchProjects, moveItem, normalize, parseRoot, projectFrom, repoKey, sessionBookmark, splitPath,
   sessionChange, sessionFolders, tildify, workingRepos,
 } from "./projects.js";
@@ -243,35 +243,52 @@ test("the store script reads, creates and replaces the file only from the conten
 test("an unreadable store reports its text and no projects", () => {
   assert.deepEqual(parseStore("present\n{not json"), { found: true, text: "{not json", projects: null });
   assert.deepEqual(parseStore("present\n[]"), { found: true, text: "[]", projects: null });
-  assert.deepEqual(parseStore('present\n{"projects":[{"id":"a"},null,{"name":"x"}]}').projects, [{ id: "a", machine: null }]);
+  assert.deepEqual(parseStore('present\n{"projects":[{"id":"a"},null,{"name":"x"}]}').projects, [{ id: "a" }]);
 });
 
-test("the home names this computer by its name in the home's machines, else by its host name", () => {
-  const ls = JSON.stringify({ machines: [
-    { name: "hausgold", host: "endurance" }, { name: "endurance", host: "endurance" }, { name: "box", host: "molybdenum" },
-  ] });
-  assert.equal(selfName(ls, "endurance.lan"), "endurance");
-  assert.equal(selfName(ls, "Molybdenum"), "box");
-  assert.equal(selfName(ls, "vasa"), "vasa");
-  assert.equal(selfName("not json", "vasa.local"), "vasa");
+test("a file entry keeps the project's fields and order, not its machine or staleness", () => {
+  assert.deepEqual(fileEntry({ id: "a", name: "A", machine: "fram", folder: "~", color: "ansi1", icon: null, order: 2, stale: true }),
+    { id: "a", name: "A", folder: "~", color: "ansi1", icon: null, order: 2 });
 });
 
-test("machines translate between the home's names and this window's", () => {
-  const file = [{ id: "h", machine: null }, { id: "f", machine: "fram" }, { id: "me", machine: "molybdenum" }];
-  const shown = toWindow(file, "endurance", "molybdenum");
-  assert.deepEqual(shown.map((p) => p.machine), ["endurance", "fram", null]);
-  assert.deepEqual(toFile(shown, "endurance", "molybdenum"), file);
-  assert.deepEqual(toWindow(file, null, null), file);
-  assert.deepEqual(toFile(file, null, null), file);
+test("a change applies to the entries as the file holds them now", () => {
+  const list = [{ id: "a", name: "A" }, { id: "b", name: "B" }];
+  assert.deepEqual(applyChange(list, { put: { id: "b", name: "B2" } }).map((p) => p.name), ["A", "B2"]);
+  assert.deepEqual(applyChange(list, { put: { id: "d", name: "D" } }).map((p) => p.id), ["a", "b", "d"]);
+  assert.deepEqual(applyChange(list, { remove: "b" }).map((p) => p.id), ["a"]);
+  assert.equal(applyChange(list, { remove: "x" }), list);
+  assert.equal(applyChange(list, null), list);
 });
 
-test("a change applies to the list as the store holds it now", () => {
-  const list = [{ id: "a", name: "A" }, { id: "b", name: "B" }, { id: "c", name: "C" }];
-  assert.deepEqual(applyChange(list, { put: { id: "b", name: "B2" } }).map((p) => p.name), ["A", "B2", "C"]);
-  assert.deepEqual(applyChange(list, { put: { id: "d", name: "D" } }).map((p) => p.id), ["a", "b", "c", "d"]);
-  assert.deepEqual(applyChange(list, { remove: "b" }).map((p) => p.id), ["a", "c"]);
-  assert.deepEqual(applyChange(list, { remove: "x" }), list);
-  assert.deepEqual(applyChange(list, { move: "a", to: "c" }).map((p) => p.id), ["b", "c", "a"]);
-  assert.deepEqual(applyChange(list, { move: "a", to: "gone" }), list);
-  assert.deepEqual(applyChange(list, null), list);
+test("a file from before per-machine files splits into its own projects and the others'", () => {
+  const { local, away, changed } = splitLegacy([
+    { id: "a", name: "A", machine: null }, { id: "h", name: "H", machine: "hausgold", folder: "~", color: "c", icon: null },
+    { id: "b", name: "B", order: 7 },
+  ]);
+  assert.deepEqual(local, [{ id: "a", name: "A", order: 1 }, { id: "b", name: "B", order: 7 }]);
+  assert.deepEqual(away, { hausgold: [{ id: "h", name: "H", folder: "~", color: "c", icon: null, order: 2 }] });
+  assert.equal(changed, true);
+  assert.equal(splitLegacy([{ id: "b", order: 1 }]).changed, false);
+});
+
+test("every machine's projects combine by order, then machine, then name; a missing source shows stale", () => {
+  const list = combine([
+    { machine: null, projects: [{ id: "l", name: "local", order: 2 }, { id: "t", name: "b", order: 5 }] },
+    { machine: "fram", projects: [{ id: "f", name: "fram", order: 1 }, { id: "l", name: "dup", order: 0 }, { id: "u", name: "a", order: 5 }] },
+    { machine: "zeta", projects: [{ id: "z", name: "z", order: 5 }], stale: true },
+  ], "endurance");
+  assert.deepEqual(list.map((p) => [p.id, p.machine, Boolean(p.stale)]),
+    [["f", "fram", false], ["l", null, false], ["t", null, false], ["u", "fram", false], ["z", "zeta", true]]);
+  assert.deepEqual(combine([{ machine: "a", projects: [{ id: "x", order: 1, stale: true }] }]), [{ id: "x", order: 1, machine: "a" }]);
+});
+
+test("a dropped project's order lies between its new neighbours", () => {
+  const list = [{ id: "a", order: 1 }, { id: "b", order: 2 }, { id: "c", order: 4 }];
+  assert.equal(orderAt(list, "a", "b"), 3);
+  assert.equal(orderAt(list, "a", "c"), 5);
+  assert.equal(orderAt(list, "c", "a"), 0);
+  assert.equal(orderAt(list, "c", "b"), 1.5);
+  assert.equal(orderAt(list, "a", "gone"), null);
+  assert.equal(nextOrder(list), 5);
+  assert.equal(nextOrder([]), 1);
 });

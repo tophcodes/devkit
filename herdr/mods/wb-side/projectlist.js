@@ -3,9 +3,10 @@
 // colour at its left edge marks the projects the active session works in. A click shows the
 // project's board in the main area, a drag onto another row moves the project there, a
 // right-click opens its menu (start a session, edit, remove).
-// Projects live in shared `wb.projects` (kept by projectstore.js) as `{ id, name, machine, folder, color, icon }`; the
-// colour is a theme key, so it follows the theme; the icon is the name of one of herdr's
-// shipped program icons, or null for the letter mark.
+// Projects live in shared `wb.projects` (kept by projectstore.js) as
+// `{ id, name, machine, folder, color, icon, order, stale }`; the colour is a theme key, so it
+// follows the theme; the icon is the name of one of herdr's shipped program icons, or null for
+// the letter mark. A stale project's machine could not be read; its row shows dimmed.
 import { div, svg } from "gpui-kit";
 import { h_flex, v_flex, Input, InputState, Popup } from "gpui-base";
 import { checking, closeOverlay, exec, layout, notify, openOverlay, props, run, setShared, shared, spaces, terminals, window } from "herdr";
@@ -106,6 +107,7 @@ export class ProjectList {
       .when(!shown, (el) => el.hover((s) => s.bg(t.hover)))
       .when(current, (el) => el.child(bar))
       .when(this.pressed === p.id && this.over !== p.id, (el) => el.opacity(0.5))
+      .when(Boolean(p.stale) && this.pressed !== p.id, (el) => el.opacity(0.45))
       .when(this.pressed !== null && this.over === p.id && this.pressed !== p.id, (el) => el.child(
         div().absolute().left(0).right(0).h(2).bg(t.accent)
           .when(fromIndex < i, (line) => line.bottom(0))
@@ -121,7 +123,7 @@ export class ProjectList {
         props: { menu: "project", project: p.id } }));
     if (narrow) return h_flex().flex_none().justify_center()
       .child(base.w(32).h(26).justify_center()
-        .tooltip(`${p.name} · ${sessions}${current ? " · in this session" : ""}`).child(projectMark(t, p, 20)));
+        .tooltip(`${p.name} · ${sessions}${current ? " · in this session" : ""}${p.stale ? ` · ${p.machine} unreachable` : ""}`).child(projectMark(t, p, 20)));
     return base.h(30).px(8).gap(9)
       .child(projectMark(t, p, 20))
       .child(div().flex_1().min_w(0).truncate().text_color(shown || current ? t.foreground : t.muted).child(p.name))
