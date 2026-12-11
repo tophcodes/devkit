@@ -1,5 +1,5 @@
-// The files and URLs the focused Claude Code session sent, for the workbench's right panel. The
-// session is the focused agent's; its terminal's `claude.transcript` label (set by
+// The files and URLs the shown Claude Code session sent, for the workbench's right panel. The
+// session is the shown space's agent's (agent.js); its terminal's `claude.transcript` label (set by
 // claude-herdr-status) names the transcript on the agent's machine. artifacts.js reads it there
 // and takes the file paths and URLs out of the assistant's text; each target shows once, at its
 // latest mention, newest first. Pinned targets also show in a group on top. The pins are kept in
@@ -33,6 +33,7 @@ import { copyFileCommand, dirOf, openCommand, revealCommands } from "./system.js
 import { openInHelixPane, openInHelixTab } from "./helixopen.js";
 import { READ, absolute, ago, display, emptyList, entriesOf, merge, newestFirst, parseRead, pinKey, sessionOf, togglePin } from "./artifacts.js";
 import { handleLink, localPath } from "./link.js";
+import { shownAgent } from "./agent.js";
 
 const MOD = "session-artifacts";
 const PINS = "session-artifacts.pins";
@@ -43,12 +44,12 @@ const ROW = 30;
 // tailnet name of the terminal's machine.
 const LOOPBACK = /^https?:\/\/(localhost|127\.0\.0\.1|0\.0\.0\.0|\[::1\])([:/]|$)/;
 
-/** The focused agent as `{ address, machine, space, folder, transcript, status }`, or null
- *  without one. `folder` is the terminal's `herdr.folder` label, else its pane's folder. */
-function focusedAgent() {
-  const address = focused()?.agent ?? agents().find((a) => a.focused)?.address ?? null;
-  if (!address) return null;
-  const agent = agents().find((a) => a.address === address);
+/** The shown session's agent as `{ address, machine, space, folder, transcript, status }`, or
+ *  null without one. `folder` is the terminal's `herdr.folder` label, else its pane's folder. */
+function sessionAgent() {
+  const agent = shownAgent(spaces().find((s) => s.active), agents(), focused(), terminals());
+  if (!agent) return null;
+  const address = agent.address;
   const term = terminals().find((t) => t.address === address);
   const machine = spaces().find((s) => s.id === agent?.space)?.machine
     ?? (address.includes("/") ? address.slice(0, address.lastIndexOf("/")) : null);
@@ -203,9 +204,9 @@ export default class Artifacts extends View {
     });
   }
 
-  // Follows the focused agent and reads when the block comes into view or the agent's state changes.
+  // Follows the shown session's agent and reads when the block comes into view or the agent's state changes.
   follow(cx) {
-    const agent = focusedAgent();
+    const agent = sessionAgent();
     const key = agent?.transcript ? `${agent.machine ?? ""}\n${agent.transcript}` : null;
     const shown = onScreen();
     let due = false;
@@ -225,7 +226,7 @@ export default class Artifacts extends View {
   }
 
   status(agent) {
-    if (!agent) return "No agent in focus";
+    if (!agent) return "No agent in this session";
     if (!agent.transcript) return "The agent has not named its transcript yet; it does on its next prompt";
     if (this.error) return this.error;
     if (!this.loaded) return "Reading the transcript…";
@@ -254,7 +255,7 @@ export default class Artifacts extends View {
       })
       .on_click((_e, cx) => cx.spawn(async () => open(entry.target, src)))
       .on_mouse_down("right", () => {
-        const agent = focusedAgent();
+        const agent = sessionAgent();
         openOverlay({
           mod: MOD, kind: "popup", at: "pointer", width: 200,
           height: menuHeight(menuItems(entry.target, { pinned, machine: src.machine, kind: "text" })),

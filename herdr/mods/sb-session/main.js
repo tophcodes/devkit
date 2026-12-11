@@ -8,7 +8,8 @@
 // scope, which the bar's copy and the popup's share.
 import { View, div } from "gpui-kit";
 import { agents, checking, exec, focused, panes, props, spaces, terminals, theme, window } from "herdr";
-import { shownAgent, place, parseSessions, findSession, base, tildify, summary } from "./session.js";
+import { place, parseSessions, findSession, base, tildify, summary } from "./session.js";
+import { shownAgent } from "./agent.js";
 import { span, clock } from "./format.js";
 import { chip, openPopup, popup, line } from "./segment.js";
 

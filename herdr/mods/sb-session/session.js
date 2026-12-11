@@ -1,19 +1,7 @@
 // What the session segment shows. No herdr imports, so it runs under `node` (session.test.mjs).
 //
-// A session is the shown space. Its agent is the focused agent when that one is in the space,
-// else the space's first agent without a parent terminal (helpers have one). The muster session
-// is the one from `muster ls --json` whose workspace folder holds the agent's `herdr.folder`.
-
-/**
- * The agent of `space`: the focused one when it is in the space, else the first agent whose
- * terminal has no parent, else the first agent. Null when the space has none.
- */
-export function shownAgent(space, agents, focus, terminals) {
-  const own = (agents ?? []).filter((a) => a.space === space?.id);
-  const focusedAddress = focus?.agent ?? focus?.terminal ?? null;
-  const parent = new Map((terminals ?? []).map((t) => [t.address, t.parent ?? null]));
-  return own.find((a) => a.address === focusedAddress) ?? own.find((a) => !parent.get(a.address)) ?? own[0] ?? null;
-}
+// A session is the shown space, its agent the one agent.js picks. The muster session is the one
+// from `muster ls --json` whose workspace folder holds the agent's `herdr.folder`.
 
 /** Where a space is now: the live folder of its first pane that has one, else where it was made. */
 export function place(space, panes) {

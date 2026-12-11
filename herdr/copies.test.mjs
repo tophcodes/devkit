@@ -20,6 +20,7 @@ const COPIES = {
   "github.js": ["wb-side", "cockpit-files"],
   "helix.js": ["cockpit-files", "wb-tabs", "session-artifacts"],
   "helixopen.js": ["cockpit-files", "session-artifacts"],
+  "agent.js": ["sb-session", "sb-context", "context-facey", "session-artifacts", "cockpit-files", "jj-history"],
 };
 
 const read = (mod, file) => readFileSync(new URL(`mods/${mod}/${file}`, import.meta.url));

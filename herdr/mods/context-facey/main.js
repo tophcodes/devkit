@@ -11,6 +11,7 @@
 import { View, div, svg, uniform_list } from "gpui-kit";
 import { h_flex, v_flex, Input, InputState, Editor, EditorState, Scrollbar } from "gpui-base";
 import {
+  agents,
   exec,
   focused,
   panes,
@@ -35,6 +36,7 @@ import {
 } from "./model.js";
 import { layoutVisibility } from "./visibility.js";
 import { focusedSession, providerNames } from "./target.js";
+import { shownAgent } from "./agent.js";
 import { SessionController } from "./session-controller.js";
 import { createReader } from "./reader-client.js";
 
@@ -85,7 +87,12 @@ export default class ContextInspector extends View {
   target() {
     if (props()?.target) return props().target;
     if (this.expandedTarget) return this.expandedTarget;
-    this.lastTarget = focusedSession(focused(), panes(), terminals(), this.lastTarget, spaces());
+    // The shown session's agent (agent.js) counts as the shown terminal, so a focused hx or shell
+    // keeps the panel on that agent and never on another space's.
+    const focus = focused(), terms = terminals(), all = panes();
+    const agent = shownAgent(spaces().find((s) => s.active), agents(), focus, terms);
+    const shown = agent && focus ? { ...focus, shown: agent.address, pane: all.find((p) => p.terminal === agent.address)?.pane ?? null } : focus;
+    this.lastTarget = focusedSession(shown, all, terms, this.lastTarget, spaces());
     return this.lastTarget;
   }
 

@@ -7,15 +7,6 @@ import { num } from "./format.js";
 
 export const LABEL = "claude.context";
 
-/**
- * The agent the segment is about: the focused terminal when it is an agent, or the agent an
- * agent block shows when no terminal has focus (a mod pane). Null otherwise.
- */
-export function focusedAgent(focus, agents) {
-  const address = focus?.terminal ?? focus?.agent ?? null;
-  return address && (agents ?? []).some((a) => a.address === address) ? address : null;
-}
-
 /** The used percent from the terminal's `claude.context` label, or null. */
 export function contextPercent(terminals, address) {
   return num((terminals ?? []).find((t) => t.address === address)?.labels?.[LABEL]);

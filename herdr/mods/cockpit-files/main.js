@@ -2,7 +2,7 @@
 // shown space (repo-view.js), in the session's checkout there on its machine, with every file
 // changed since the session's first write marked. The base is the repository's entry in the
 // `herdr.bases` labels, the focused terminal's first, then any other terminal's. Before wb-side
-// published the session's repositories, the tree follows the focused agent: its terminal's
+// published the session's repositories, the tree follows the shown session's agent (agent.js): its terminal's
 // `herdr.folder` label (its own folder until the agent reports one) and its `herdr.bases`.
 // `bare: true` drops the surface background, as herdr's panels do inside the right panel. A click on a file opens it in
 // the session's helix tab (helix.js, helixopen.js): the first one opens a tab running hx in the space, later
@@ -26,6 +26,7 @@ import { agents, checking, closeOverlay, exec, focused, home, notify, openOverla
 import * as vcs from "./vcs.js";
 import { diffPath, writeDiffCommand } from "./helix.js";
 import { openInHelixPane, openInHelixTab } from "./helixopen.js";
+import { shownAgent } from "./agent.js";
 import { githubTarget, menuHeight, menuItems, parseRef, refArgs } from "./menu.js";
 import { REMOTE_SCRIPT, githubUrl } from "./github.js";
 import { openCommand, revealCommands } from "./system.js";
@@ -41,11 +42,11 @@ const ROW = 26;
 // every repository at the slower pace.
 const REMOTE_EVERY = 5000, EVERY = 30000;
 
-/** The focused agent as { address, machine, folder, bases, space }, or null without one. */
-function focusedAgent() {
-  const address = focused()?.agent ?? agents().find((a) => a.focused)?.address ?? null;
-  if (!address) return null;
-  const agent = agents().find((a) => a.address === address);
+/** The shown session's agent as { address, machine, folder, bases, space }, or null without one. */
+function sessionAgent() {
+  const agent = shownAgent(spaces().find((s) => s.active), agents(), focused(), terminals());
+  if (!agent) return null;
+  const address = agent.address;
   const term = terminals().find((t) => t.address === address);
   const machine = spaces().find((s) => s.id === agent?.space)?.machine
     ?? (address.includes("/") ? address.slice(0, address.lastIndexOf("/")) : null);
@@ -53,12 +54,12 @@ function focusedAgent() {
   return { address, machine, folder, bases: term?.labels?.["herdr.bases"] ?? null, space: agent?.space ?? null };
 }
 
-/** What the tree shows, in focusedAgent's shape: the project view's repository, else the focused
- *  agent. */
+/** What the tree shows, in sessionAgent's shape: the project view's repository, else the shown
+ *  session's agent. */
 function target() {
   const space = spaces().find((s) => s.active), f = focused(), terms = terminals();
   const repo = shownRepoOf({ space, published: shared(SESSION_REPOS), picks: shared(REPO_VIEW), focused: f, terminals: terms, panes: panes() });
-  if (!repo) return focusedAgent();
+  if (!repo) return sessionAgent();
   const mine = terms.find((t) => t.address === f?.terminal)?.labels?.["herdr.bases"];
   const bases = [mine, ...terms.map((t) => t.labels?.["herdr.bases"])].filter(Boolean).join(":") || null;
   return { address: f?.terminal ?? null, machine: repo.machine, folder: repo.folder, bases, space: space.id, repo: true };
@@ -292,7 +293,7 @@ export default class CockpitFiles extends View {
   }
 
   status() {
-    if (!this.agent) return "No agent in focus";
+    if (!this.agent) return "No agent in this session";
     if (!this.agent.folder) return this.agent.repo ? "No folder" : "The agent has not reported its folder yet";
     if (this.error) return this.error;
     if (!this.repo || (this.loading && !this.entries.size)) return "Loading…";

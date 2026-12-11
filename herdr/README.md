@@ -129,7 +129,7 @@ runs along the bottom. This folder mirrors the herdr-app home
   chip. sb-limits shows the newest `claude.limits` label of any agent
   in the look of the usage-limits mod (herdr-usage-limits): usage bars with a
   pace tick, narrowed down to the percent alone where its block is too small.
-  sb-context shows the focused agent's `claude.context` label as a pill of the
+  sb-context shows the session agent's `claude.context` label as a pill of the
   context-monitor mod (herdr-context-monitor); a click on it toggles the right
   panel's Context panel. With `part: "model"` it shows that agent's
   `claude.model` label at the bar's right end. sb-session shows the
@@ -139,9 +139,15 @@ runs along the bottom. This folder mirrors the herdr-app home
   every 10 seconds while the window is active and keeps the figures in shared
   state `sb-machines.stats`. sb-limits, sb-machines and sb-session hold
   `segment.js` and `anchor.js`, and sb-limits, sb-context and sb-session hold
-  `format.js`; keep the copies identical.
+  `format.js`; keep the copies identical. The session's agent is the agent of
+  the shown space: the focused terminal or agent when it belongs to that
+  space, else the space's first agent without a parent terminal. `agent.js`
+  picks it, tested by `sb-session/agent.test.mjs`; sb-context,
+  context-facey, session-artifacts, cockpit-files and jj-history hold
+  identical copies, so a focused hx or shell never switches these panels to
+  another space's agent.
 - `mods/cockpit-files`: the tree of the project view's repository, on its
-  machine (the focused agent's repository before wb-side published one), with
+  machine (the session agent's repository before wb-side published one), with
   every file changed since the session's first write marked. A
   click on a file opens it in the session's helix tab: the first click opens a
   tab named helix in the session's space, running `hx` in the repository
@@ -206,8 +212,8 @@ runs along the bottom. This folder mirrors the herdr-app home
   files. `link.js`, `markdown.js` and `text.js` exist in `remote-links` and
   in `file-finder`, which calls the viewer's `handleLink`. Keep the copies
   identical.
-- `mods/session-artifacts`: the file paths and URLs the focused Claude Code
-  session wrote in its answers, newest mention first, each once. It reads
+- `mods/session-artifacts`: the file paths and URLs the session's Claude Code agent
+  wrote in its answers, newest mention first, each once. It reads
   the transcript the agent terminal's `claude.transcript` label names, on the
   agent's machine, while the block is on screen: from where the last read
   ended, when the agent's state changes and every 15 seconds. Only the
@@ -228,7 +234,7 @@ runs along the bottom. This folder mirrors the herdr-app home
   `mods/remote-links`, and of `helix.js` and `helixopen.js` from
   `mods/cockpit-files`; keep the copies identical.
 - `mods/context-facey`: the Context panel, the fifth panel button of the rail
-  and the second of the session's. It shows what the focused agent's session
+  and the second of the session's. It shows what the session agent's session
   has put into its context, as recorded in the session's history: an estimated
   token count per category (prompts, tool calls, tool results, replies,
   compaction), a timeline of the events with a search and a Largest sort, and
@@ -282,7 +288,7 @@ running window there reloads. The copies replace the links on that machine;
 The Version control panel is the mod `mods/jj-history`. It shows the jj
 history of the project view's repository, read in the session's checkout on
 its machine, so `@` is the session's working copy. Before wb-side published the
-session's repositories, it shows the focused agent's repository: the folder its
+session's repositories, it shows the session agent's repository: the folder its
 terminal's `herdr.folder` label names, on the machine of the agent's space. A switch at the top picks one of three views. Agent's
 work shows the commits from where `@` forked off the trunk up to `@`. jj log
 shows the revset `jj log` uses without arguments in that folder. Operations

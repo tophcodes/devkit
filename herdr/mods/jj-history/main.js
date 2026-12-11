@@ -16,6 +16,7 @@ import { h_flex, v_flex } from "gpui-base";
 import { agents, terminals, spaces, focused, layout, readTextFile, watchFolder, openOverlay,
   theme, settings, checking, panes, props, shared, window as appWindow } from "herdr";
 import { REPO_VIEW, SESSION_REPOS, shownRepoOf } from "./repo-view.js";
+import { shownAgent } from "./agent.js";
 import { graph, opLog, AGENT_REVSET, LIMIT } from "./vcs.js";
 import { layout as lanes } from "./lanes.js";
 import { commitRow, diffProps, segments, storeDir, onScreen, holds, laneColor } from "./rows.js";
@@ -27,15 +28,13 @@ const REMOTE_POLL = 10000;
 const LOCAL_POLL = 60000;
 const MODES = [["work", "Agent's work"], ["log", "jj log"], ["ops", "Operations"]];
 
-// The project view's repository, else the agent the cockpit serves: the one an agent block
-// shows, else the focused one.
+// The project view's repository, else the shown session's agent (agent.js).
 function focusTarget() {
   const f = focused();
   const space = spaces().find((s) => s.active);
   const repo = shownRepoOf({ space, published: shared(SESSION_REPOS), picks: shared(REPO_VIEW), focused: f, terminals: terminals(), panes: panes() });
   if (repo) return { key: `repo\n${repo.machine ?? ""}\n${repo.folder}`, agent: null, root: repo.folder, on: repo.machine };
-  const all = agents();
-  const a = all.find((x) => x.address === f?.agent) ?? all.find((x) => x.focused);
+  const a = shownAgent(space, agents(), f, terminals());
   if (!a) return null;
   const root = terminals().find((t) => t.address === a.address)?.labels?.["herdr.folder"] ?? null;
   const on = spaces().find((s) => s.id === a.space)?.machine ?? null;

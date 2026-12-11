@@ -1,26 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { LABEL, focusedAgent, contextPercent, model, panelToggle } from "./context.js";
-
-const agents = [{ address: "t1" }, { address: "fram/t2" }];
-
-test("the focused terminal is the agent when it is one", () => {
-  assert.equal(focusedAgent({ terminal: "fram/t2", agent: "t1" }, agents), "fram/t2");
-});
-
-test("switching agents follows the focus", () => {
-  assert.equal(focusedAgent({ terminal: "t1" }, agents), "t1");
-  assert.equal(focusedAgent({ terminal: "fram/t2" }, agents), "fram/t2");
-});
-
-test("a focused shell hides the segment", () => {
-  assert.equal(focusedAgent({ terminal: "t9", agent: "t1" }, agents), null);
-  assert.equal(focusedAgent(null, agents), null);
-});
-
-test("a focused mod pane falls back to the agent block's agent", () => {
-  assert.equal(focusedAgent({ terminal: null, agent: "t1" }, agents), "t1");
-});
+import { LABEL, contextPercent, model, panelToggle } from "./context.js";
 
 test("contextPercent reads the label", () => {
   const terms = [{ address: "t1", labels: { [LABEL]: "42.5" } }, { address: "t2", labels: {} }];
