@@ -557,7 +557,7 @@
               "id": "status-limits",
               "type": "block",
               "size": {
-                "px": 134
+                "px": 280
               },
               "content": {
                 "mod": "sb-limits"
