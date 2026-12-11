@@ -113,6 +113,60 @@ export async function history(repo, base, head) {
   return { above: [tree, ...gitRows(above)], below: gitRows(below) };
 }
 
+// The jj graph and op log reads run with `-R <root>` and `--ignore-working-copy`: they never
+// snapshot a working copy, so they add no operation and cannot race an agent's writes. A
+// working copy shows as of the last snapshot jj made for it; its `time` is that snapshot's.
+const GS = "\x1d";
+// The default graph: the commits from where @ forked off the trunk up to @.
+export const AGENT_REVSET = "fork_point(trunk() | @)::@";
+// Ceiling: the graph and the op log read at most this many entries; `capped` says more exist.
+export const LIMIT = 500;
+
+async function jj(repo, args) {
+  const r = await exec("jj", ["-R", repo.root, "--ignore-working-copy", "--color=never", ...args], { on: repo.on });
+  if (r.code !== 0) throw new Error((r.stderr || "jj failed").trim().split("\n")[0]);
+  return r.stdout;
+}
+
+const joined = (expr) => `${expr}.join("${GS}")`;
+const GRAPH_ROW = [
+  "change_id.short()", "change_id.shortest().prefix()", "commit_id", "commit_id.short()",
+  joined("parents.map(|c| c.commit_id())"), "description.first_line()",
+  joined('bookmarks.map(|b| b.name() ++ if(b.remote(), "@" ++ b.remote()))'),
+  joined("working_copies.map(|w| w.name())"), 'if(current_working_copy, "1", "")',
+  "committer.timestamp().ago()",
+].join(` ++ "${US}" ++ `) + ` ++ "${RS}"`;
+
+const split = (s) => (s ? s.split(GS) : []);
+
+// The records of a template that ends each with RS and separates fields with US, at most LIMIT.
+function records(out) {
+  const all = out.split(RS).filter((r) => r.trim()).map((r) => r.replace(/^\n/, "").split(US));
+  return { all: all.slice(0, LIMIT), capped: all.length > LIMIT };
+}
+
+/** `{ rows, capped }`: the commit graph of a jj repo, newest first, each commit before its
+ *  parents. `revset` defaults to AGENT_REVSET; null passes no `-r`, so jj's `revsets.log`
+ *  applies. A row: { change, changePrefix, commit, hash, parents: [commit id], desc,
+ *  bookmarks: ["name" | "name@remote"], workingCopies: [workspace name], current, time }. */
+export async function graph(repo, { revset = AGENT_REVSET } = {}) {
+  const r = revset === null ? [] : ["-r", revset];
+  const { all, capped } = records(await jj(repo, ["log", "--no-graph", "--limit", String(LIMIT + 1), ...r, "-T", GRAPH_ROW]));
+  const rows = all.map(([change, changePrefix, commit, hash, parents, desc, bookmarks, workingCopies, current, time]) => ({
+    change, changePrefix, commit, hash, parents: split(parents), desc,
+    bookmarks: split(bookmarks), workingCopies: split(workingCopies), current: current === "1", time,
+  }));
+  return { rows, capped };
+}
+
+const OP_ROW = ["id.short()", "time.end().ago()", "description.first_line()"].join(` ++ "${US}" ++ `) + ` ++ "${RS}"`;
+
+/** `{ ops, capped }`: the operation log of a jj repo, newest first, as { id, time, desc }. */
+export async function opLog(repo) {
+  const { all, capped } = records(await jj(repo, ["op", "log", "--no-graph", "--limit", String(LIMIT + 1), "-T", OP_ROW]));
+  return { ops: all.map(([id, time, desc]) => ({ id, time, desc })), capped };
+}
+
 // The new path of a rename: "a/{b => c}/d", "{a => b}/c", "a/{b => }/c" or "a => b".
 function renamed(spec) {
   const m = spec.match(/^(.*)\{(.*) => (.*)\}(.*)$/);
