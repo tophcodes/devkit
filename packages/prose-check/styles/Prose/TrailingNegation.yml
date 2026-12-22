@@ -1,0 +1,9 @@
+# A negation trailing a clause it restates: "returns that import and creates
+# none". The first verb already implies what the second denies. Drop it.
+extends: existence
+message: "Trailing negation: '%s' restates the clause before it. Drop it."
+level: warning
+ignorecase: true
+nonword: true
+tokens:
+  - '\band\s+(?:creates|writes|sends|records|changes|touches|does)\s+(?:none|nothing)\b'

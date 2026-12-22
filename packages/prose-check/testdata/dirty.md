@@ -39,3 +39,5 @@ This PR introduces a retry.
 The call waits while the calendar cannot take its result.
 
 The gems hang under the root, and the config lives in the repository.
+
+The lookup returns that import and creates none.
