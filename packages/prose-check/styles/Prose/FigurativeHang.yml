@@ -1,0 +1,12 @@
+# "hang" as a figure: parts that "hang together", a result that "hangs on
+# whether" a flag is set. A process that hangs (blocks and never returns) is
+# the literal use and stays allowed.
+extends: existence
+message: "'%s' is a figure. Use the literal verb: fits, is consistent, depends on."
+level: error
+ignorecase: true
+nonword: true
+tokens:
+  - '\bh(?:ang(?:s|ing)?|ung)\s+together\b'
+  - '\bh(?:ang(?:s|ing)?|ung)\s+(?:over|in the balance)\b'
+  - '\bh(?:ang(?:s|ing)?|ung)\s+on\s+(?:whether|if|how|what|which|who|when)\b'

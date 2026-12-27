@@ -14,3 +14,5 @@ The export can take a minute.
 
 Der Job prüft alle fünf Minuten, ob eine Lieferung hängt, und stellt sie
 erneut ein.
+
+The search hangs on a large file until the timeout of 30 seconds ends it.

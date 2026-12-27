@@ -41,3 +41,5 @@ The call waits while the calendar cannot take its result.
 The gems hang under the root, and the config lives in the repository.
 
 The lookup returns that import and creates none.
+
+The three sections hang together, and the result hangs on whether the flag is set.
