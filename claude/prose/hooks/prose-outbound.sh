@@ -34,5 +34,5 @@ jq -nc --arg hits "$hits" \
   '{hookSpecificOutput: {
       hookEventName: "PreToolUse",
       permissionDecision: "deny",
-      permissionDecisionReason: ("prose-check refused this text before it went out. Rewrite the flagged sentences as direct claims and run the command again. Append \"prose-check: skip\" inside the command to override when the text quotes someone else.\n" + $hits)
+      permissionDecisionReason: ("prose-check refused this text before it went out. Rewrite the flagged sentences the way you would say them to a colleague and run the command again. Append \"prose-check: skip\" inside the command to override when the text quotes someone else.\n" + $hits)
     }}'
