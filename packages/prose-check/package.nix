@@ -31,6 +31,17 @@
         }
       done
 
+      # A better version from the list of corrections must pass.
+      sed -n 's/^  better: //p' corrections.md | sed G >$TMPDIR/better.md
+      [[ -s $TMPDIR/better.md ]]
+      vale --config=$out/vale.ini --minAlertLevel=warning --no-exit \
+        --output=line $TMPDIR/better.md >$TMPDIR/better.txt
+      [[ ! -s $TMPDIR/better.txt ]] || {
+        echo "a better version in corrections.md raised alerts:"
+        cat $TMPDIR/better.txt
+        exit 1
+      }
+
       for rule in ${./styles/Prose}/*.yml; do
         check="Prose.$(basename "$rule" .yml)"
         level="$(sed -n 's/^level: //p' "$rule")"

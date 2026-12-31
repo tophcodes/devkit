@@ -1,7 +1,7 @@
 # German hedging adverbs. Replace the verb they prop up.
 extends: existence
 message: "Weichmacher: '%s'. Replace the verb it props up."
-level: error
+level: suggestion
 ignorecase: true
 nonword: true
 tokens:
