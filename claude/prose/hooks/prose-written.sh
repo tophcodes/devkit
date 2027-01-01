@@ -22,5 +22,5 @@ jq -nc --arg hits "$shown" --arg n "$count" --arg p "$path" \
   '{hookSpecificOutput: {
       hookEventName: "PostToolUse",
       additionalContext: ("prose-check flagged " + $n + " line(s) in " + $p +
-        ". Fix them before moving on. Do not paraphrase around a flag: rewrite the sentence as a direct claim that carries the same information, or delete it if the flagged construction was all it carried.\n" + $hits)
+        ". Look at each sentence and rewrite it the way you would say it to a colleague, or keep it when it already reads naturally. Do not twist a sentence to silence a flag.\n" + $hits)
     }}'

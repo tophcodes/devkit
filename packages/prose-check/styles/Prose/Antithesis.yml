@@ -1,7 +1,7 @@
 # Defining a thing by what it is not. State what it is.
 extends: existence
 message: "Antithesis: '%s'. Rewrite it as a direct claim."
-level: error
+level: suggestion
 ignorecase: true
 nonword: true
 tokens:

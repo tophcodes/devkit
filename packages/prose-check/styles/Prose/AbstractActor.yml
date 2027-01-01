@@ -8,6 +8,7 @@ level: warning
 ignorecase: true
 nonword: true
 tokens:
+  - '\b(?:model|page|section|chapter|definition|lemma|theorem|condition|rule|text|paper|document)s?\s+(?:asks?|speaks?|notices?|forgets?|knows?|wants?|refuses?)\b'
   - '\b(?:cannot|can''t|can|could)\s+take\s+(?:its|the|their)\s+\w+'
   - '\bhold(?:s|ing)?\s+(?:no|nothing|any)\s+(?:\w+\s+){0,2}back\b'
   - '\b(?:speaks?|talks?)\s+with\s+what\b'

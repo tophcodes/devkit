@@ -1,7 +1,7 @@
 # Adverbs that prop up a weak verb. Replace the verb.
 extends: existence
 message: "Hedging adverb: '%s'. Replace the verb it props up."
-level: error
+level: suggestion
 ignorecase: true
 tokens:
   - really

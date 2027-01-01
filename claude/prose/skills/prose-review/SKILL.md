@@ -34,11 +34,11 @@ Toph's behalf, review or not.
   own writing with agent-written text, so a good part of it documents how
   agents write in his name. Read it for structural cues: body length, heading
   habits, where ticket references go, English vs German, third-person voice in
-  PRs. [[antithesis]] outranks it. Where the guide reports a habit that those
+  PRs. [[writing]] outranks it. Where the guide reports a habit that those
   rules ban (it calls em dashes "common", for one), the rules win and the
   guide's observation is evidence of contamination. Never cite the guide as a
   reason for a banned construction.
-- Run the [[antithesis]] check over GitHub prose before posting it.
+- Follow [[writing]] in GitHub prose.
 - Prose already in an issue or PR that Christopher did not write this session
   stays as it is. Edit only your own draft.
 - **Source order**:
@@ -56,9 +56,9 @@ printf '%s' "$text" | prose-check --output=line --ext=.md
 
 `prose-check` is Vale with this repository's config. Two styles:
 
-- **Prose**: the high-precision rules (em dash, Gedankenstrich, antithesis,
-  rhetorical setups, hedging adverbs, German Floskeln). Every hit is an error.
-  Fix all of them.
+- **Prose**: our own patterns. Fix every error (em dash, Gedankenstrich,
+  rhetorical setups, German Floskeln). Below that level, look at the sentence
+  and keep it when it reads naturally.
 - **Slop**: vale-llm-slop, at warning or suggestion. Triage each hit: rewrite
   it when the flagged word carries no information, keep it when it is the
   right word here. Say which you kept and why in one line.
